@@ -6,7 +6,8 @@
 //! answered by compiling the file with a `compile/Recorder.zig` listening,
 //! in a VM of its own that runs nothing.
 //!
-//! An editor in the same program calls it directly, as `examples/ide` does.
+//! An editor in the same program calls it directly, as the IDE in
+//! `fluxion-examples` does.
 //! Other editors ask `flux lsp`, which answers the Language Server Protocol
 //! with these.
 

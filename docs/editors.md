@@ -10,7 +10,8 @@ ways in:
   editor built into a program - an engine's script editor.
   [`fluxion_script_code`](#the-editor-in-a-program) puts it in
   fluxion-code's editor, ready made, and [the IDE](#the-ide) in
-  `examples/ide` is a window around that.
+  [fluxion-examples](https://github.com/kisstp2006/fluxion-examples) is a
+  window around that.
 
 What either gives:
 
@@ -36,13 +37,16 @@ millisecond in the first and under 5 in the second.
 ## The IDE
 
 ```bash
-zig build ide                     # an untitled script to try it in
-zig build ide -- game.flux        # a file
+# in fluxion-examples
+zig build example-script-ide                     # an untitled script to try it in
+zig build example-script-ide -- game.flux        # a file
 ```
 
-[`examples/ide`](../examples/ide) is a small editor on
-[fluxion-ui](https://github.com/kisstp2006/fluxion-ui), with the service
-under it:
+The IDE is [`examples/script/ide`](https://github.com/kisstp2006/fluxion-examples/tree/main/examples/script/ide)
+in [fluxion-examples](https://github.com/kisstp2006/fluxion-examples): a
+small editor on [fluxion-ui](https://github.com/kisstp2006/fluxion-ui), with
+the service under it. It is there and not here because it needs a window, a
+GPU and an interface, which are libraries above this one.
 
 - completions as you type, locals first, each with how it is declared and its doc beside the list;
 - the parameters of the call you are in, the one you are on lit; what a name is, when the mouse rests on it;
@@ -214,11 +218,22 @@ its words and rules, and the service asked as the text changes, with the
 `options` a host gives its scripts.
 
 ```zig
-// build.zig: made only for a dependant that asks for it.
-const script = b.dependency("fluxion_script", .{ .target = target, .optimize = optimize, .code = true });
+// build.zig: Flux's side is built from this package's source, over
+// fluxion-code - which this package does not depend on.
+const script = b.dependency("fluxion_script", .{ .target = target, .optimize = optimize });
+const code_dep = b.dependency("fluxion_code", .{ .target = target, .optimize = optimize });
+const flux_code = b.createModule(.{
+    .root_source_file = script.path("src/code.zig"),
+    .target = target,
+    .optimize = optimize,
+    .imports = &.{
+        .{ .name = "fluxion_script", .module = script.module("fluxion_script") },
+        .{ .name = "fluxion_code", .module = code_dep.module("fluxion_code") },
+    },
+});
 exe.root_module.addImport("fluxion_script", script.module("fluxion_script"));
-exe.root_module.addImport("fluxion_script_code", script.module("fluxion_script_code"));
-exe.root_module.addImport("fluxion_code", script.builder.dependency("fluxion_code", .{}).module("fluxion_code"));
+exe.root_module.addImport("fluxion_script_code", flux_code);
+exe.root_module.addImport("fluxion_code", code_dep.module("fluxion_code"));
 ```
 
 ```zig

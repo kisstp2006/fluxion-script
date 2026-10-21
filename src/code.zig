@@ -6,10 +6,9 @@
 //! a declaration.
 //!
 //! A module of its own, `fluxion_script_code`, so that a program using the
-//! language never builds it: `zig build` makes it only when this package is
-//! built itself, or when a dependant asks for `.code = true`. A program that
-//! has fluxion-code already builds this file over its own instead, so the
-//! two are one package.
+//! language never builds it. This package does not make it, because it names
+//! fluxion-code, which this package does not depend on: a program that has
+//! fluxion-code builds this file over its own, so the two are one package.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

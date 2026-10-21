@@ -66,7 +66,7 @@ fn loadLevel(path: string) !Level {
 | `flux.Vm` | The virtual machine a Zig program embeds: compile, call, give scripts functions of its own, move their time on, reload them. |
 | [`fluxion_script.h`](include/fluxion_script.h) | The same from C, with the static library `zig build` installs. |
 | [Embedding](docs/embedding.md) | How a host uses all of it. |
-| [Editors](docs/editors.md) | `flux lsp` for VS Code, Neovim, Helix and the rest; `flux.service` for an editor inside a program; a small IDE in [`examples/ide`](examples/ide). |
+| [Editors](docs/editors.md) | `flux lsp` for VS Code, Neovim, Helix and the rest; `flux.service` for an editor inside a program; a small IDE in [fluxion-examples](https://github.com/kisstp2006/fluxion-examples). |
 
 ## ✨ What it is for
 
@@ -200,7 +200,7 @@ end of a line is kept.
 - **`flux lsp`** serves the Language Server Protocol. [`editors/vscode`](editors/vscode) is the VS Code extension; [editors](docs/editors.md) has Neovim, Helix, Sublime Text and Emacs.
 - **`flux.service`** is the same as calls, for an editor inside a program - an engine's script editor.
 - **`fluxion_script_code`** is Flux in [fluxion-code](https://github.com/kisstp2006/fluxion-code)'s editor: the language's words and rules, with the service behind them. fluxion-code does the rest - text, undo, keys, the view on fluxion-ui, finding and replacing - for any language. Flux's colours (`color(...)`, `hsv(...)`, `color("name")`) get a swatch and a picker, and a colour's name is offered in `color("`'s quotes. The Fluxion editor's code panel is one.
-- **`zig build ide`** opens [`examples/ide`](examples/ide), a small IDE on [fluxion-ui](https://github.com/kisstp2006/fluxion-ui): a window around that editor, with the script's members, problems and output, F5 to run, and Ctrl+S while it runs to reload it.
+- **`zig build example-script-ide`**, in [fluxion-examples](https://github.com/kisstp2006/fluxion-examples), opens a small IDE on [fluxion-ui](https://github.com/kisstp2006/fluxion-ui): a window around that editor, with the script's members, problems and output, F5 to run, and Ctrl+S while it runs to reload it.
 
 Opening a 2,000-line file, compiling it and colouring it takes about 12 ms,
 and a completion in it under 5; a 130-line file takes about a millisecond.
@@ -293,9 +293,8 @@ exe_mod.addImport("fluxion_script", flux.module("fluxion_script"));
 `zig build` makes the `flux` command, and the static library with its
 header for C, in `zig-out`. `zig build test` runs the tests - each script
 under [`tests/scripts`](tests/scripts) twice, once as it is and once with
-the collector running on every allocation - and builds the examples. The
-IDE's window packages are fetched only when this repository is the one
-being built, never for a program that depends on it.
+the collector running on every allocation - and builds the two hosts in
+[`examples`](examples).
 
 ## 📁 What is where
 
@@ -309,7 +308,7 @@ being built, never for a program that depends on it.
 | [`src/api.zig`](src/api.zig), [`src/c.zig`](src/c.zig) | what a host calls, in Zig and in C |
 | [`src/service`](src/service), [`src/lsp`](src/lsp) | what an editor asks - completions, hovers, colours - and the Language Server Protocol over it |
 | [`src/code.zig`](src/code.zig) | Flux in fluxion-code's editor (`fluxion_script_code`) |
-| [`examples`](examples) | scripts, a Zig and a C host, and [a small IDE](examples/ide) |
+| [`examples`](examples) | scripts, and a Zig and a C host (the small IDE is in [fluxion-examples](https://github.com/kisstp2006/fluxion-examples)) |
 | [`editors`](editors) | the VS Code extension |
 | [`tests`](tests) | scripts with what they print, the unit tests, and the C API's test |
 | [`bench`](bench) | the programs the speed table comes from |
@@ -345,7 +344,10 @@ being built, never for a program that depends on it.
 | [Fluxion Hash](https://github.com/kisstp2006/fluxion-hash) | hashing strings |
 | [Fluxion JSON](https://github.com/kisstp2006/fluxion-json) | the `json` module, and JSON diagnostics |
 | [Fluxion Reflect](https://github.com/kisstp2006/fluxion-reflect) | the host's structs, read and written from scripts |
-| [Fluxion UI](https://github.com/kisstp2006/fluxion-ui), [Platform](https://github.com/kisstp2006/fluxion-platform), [RHI](https://github.com/kisstp2006/fluxion-rhi), [Font](https://github.com/kisstp2006/fluxion-font) | the IDE example only: its layout, window, GPU and text |
+
+Nothing else: the window, interface and editor the IDE is made of are in
+[Fluxion Examples](https://github.com/kisstp2006/fluxion-examples), which is
+above this package and not under it.
 
 ## 📜 Licence
 

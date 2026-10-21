@@ -24,40 +24,6 @@
             .url = "git+https://github.com/kisstp2006/fluxion-reflect#6a9360f00c5d34a5ef661276c7eb49e91eb84bfd",
             .hash = "fluxion_reflect-0.1.0-Aw2l_z_JBQBliQhHMT0ZxKqJbkmXHuZmqCgRTTb26y--",
         },
-
-        // Flux in its code editor, `fluxion_script_code`. Lazy, and asked for
-        // only when this is the package being built or a dependant asks
-        // for `.code = true`.
-        .fluxion_code = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-code#209a8213ffb29e472701652e1dbc8be2d5165b81",
-            .hash = "fluxion_code-0.1.0-hzHnKIGrAwBvwxF52w8I95ms33NLIq0zQbK84mmsFLBY",
-            .lazy = true,
-        },
-
-        // What the mini IDE in `examples/ide` draws with: a window, a GPU, a
-        // font and fluxion-ui. Lazy, and asked for only when this is the
-        // package being built, so a game using the language never fetches
-        // them. The commits fluxion-ui pins, so each is one package.
-        .fluxion_ui = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-ui#91517786da073ad4435d69d9b7338a94bb07ebe4",
-            .hash = "fluxion_ui-0.1.0-lw4Ws-IhEgCfXVzKtI2LrtxWK4NyctO_3Qe0Qaos9b5K",
-            .lazy = true,
-        },
-        .fluxion_platform = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-platform#34bf721edc2920c7dcee82fa3f0d832ea2408f08",
-            .hash = "fluxion_platform-0.1.0-WsOjUU_5GgBCl8D_Rx1doGGZ2oSla-aC0Y21jX9Q7pTs",
-            .lazy = true,
-        },
-        .fluxion_rhi = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-rhi#453051a5d3c4e814fde813b56c624ce6f856821f",
-            .hash = "fluxion_rhi-0.1.0--pvwDwdlEwDHlfsCgn-ZPXr3_cozta_8BVECiPDRCReW",
-            .lazy = true,
-        },
-        .fluxion_font = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-font#4141fa02ac9d4bc2e5138cea549a665cf1c25ca3",
-            .hash = "fluxion_font-0.1.0-f3pT4p1IBgBifdRFxQxEIQSeIHWSZnkMxkIWw2rx-BU1",
-            .lazy = true,
-        },
     },
     .paths = .{
         "build.zig",
