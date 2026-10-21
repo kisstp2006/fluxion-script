@@ -21,8 +21,8 @@
             .hash = "fluxion_json-0.2.2-sFlLPf6lBQCIZYWf92i7s8T64kJ8c8098OxtuDjPed19",
         },
         .fluxion_reflect = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-reflect#52a372c315ac05b8c9e297ef3e581004b743471d",
-            .hash = "fluxion_reflect-0.2.0-Aw2l_4QdBgDyq9MStv6DJXij2-itXbXuGe8iC0_hEWE3",
+            .url = "git+https://github.com/kisstp2006/fluxion-reflect#d3946eeb1a212ddc76e9ca23e572ddf9d3eccd50",
+            .hash = "fluxion_reflect-0.2.1-Aw2l__cfBgC-gqhD9wsOWojhUtb-KaiDXtwbYO1NMWna",
         },
     },
     .paths = .{
