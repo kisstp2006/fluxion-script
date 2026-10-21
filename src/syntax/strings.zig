@@ -55,7 +55,7 @@ pub fn escape(ctx: Context, raw: []const u8, i: usize, base: usize, out: *std.Ar
             return @min(raw.len - i, 1);
         },
         'u' => {
-            const close = if (i + 1 < raw.len and raw[i + 1] == '{') std.mem.indexOfScalarPos(u8, raw, i + 2, '}') else null;
+            const close = if (i + 1 < raw.len and raw[i + 1] == '{') std.mem.findScalarPos(u8, raw, i + 2, '}') else null;
             if (close) |end| {
                 const digits = raw[i + 2 .. end];
                 const value = std.fmt.parseInt(u21, digits, 16) catch null;
@@ -85,7 +85,7 @@ pub fn escape(ctx: Context, raw: []const u8, i: usize, base: usize, out: *std.Ar
 /// The characters of a string literal's body, escapes decoded. `base` is
 /// where `raw` starts in the file, for the messages.
 pub fn decode(ctx: Context, raw: []const u8, base: usize) Allocator.Error![]const u8 {
-    if (std.mem.indexOfScalar(u8, raw, '\\') == null) return raw;
+    if (std.mem.findScalar(u8, raw, '\\') == null) return raw;
     var out: std.ArrayList(u8) = try .initCapacity(ctx.arena, raw.len);
     var i: usize = 0;
     while (i < raw.len) {
@@ -108,7 +108,7 @@ pub fn char(ctx: Context, raw: []const u8, base: usize) Allocator.Error!?i64 {
         return null;
     }
     const len = std.unicode.utf8ByteSequenceLength(bytes[0]) catch 1;
-    const cp = std.unicode.utf8Decode(bytes[0..@min(bytes.len, len)]) catch bytes[0];
+    const cp = if (text.utf8.decode(bytes[0..@min(bytes.len, len)])) |decoded| decoded.codepoint else |_| bytes[0];
     if (len != bytes.len) {
         _ = try (try ctx.diags.err(.{ .file = ctx.file, .span = .{ .start = @intCast(base - 1), .end = @intCast(base + raw.len + 1) } }, "a character literal holds one character", .{}))
             .help("use double quotes for a string", .{});
@@ -151,7 +151,7 @@ pub fn hole(raw: []const u8, start: usize) ?Hole {
 const testing = std.testing;
 
 fn testCtx(diags: *diag.Diagnostics, arena: Allocator) Context {
-    return .{ .arena = arena, .file = @enumFromInt(0), .diags = diags };
+    return .{ .arena = arena, .file = @fromBackingInt(0), .diags = diags };
 }
 
 test "escapes decode, and a string without any is not copied" {

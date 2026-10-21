@@ -43,7 +43,7 @@ pub fn fromPath(gpa: Allocator, path: []const u8) Allocator.Error![]u8 {
     if (path.len >= 2 and std.ascii.isAlphabetic(path[0]) and path[1] == ':') try out.append(gpa, '/');
     for (path) |c| {
         const byte = if (c == '\\') '/' else c;
-        if (std.ascii.isAlphanumeric(byte) or std.mem.indexOfScalar(u8, "/-._~:", byte) != null) {
+        if (std.ascii.isAlphanumeric(byte) or std.mem.findScalar(u8, "/-._~:", byte) != null) {
             try out.append(gpa, byte);
         } else {
             try out.print(gpa, "%{X:0>2}", .{byte});
@@ -59,7 +59,7 @@ pub fn samePath(a: []const u8, b: []const u8) bool {
     for (a, b) |x, y| {
         const p = if (x == '\\') '/' else x;
         const q = if (y == '\\') '/' else y;
-        if (builtin.os.tag == .windows) {
+        if (builtin.target.os.tag == .windows) {
             if (std.ascii.toLower(p) != std.ascii.toLower(q)) return false;
         } else if (p != q) return false;
     }

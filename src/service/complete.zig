@@ -74,7 +74,7 @@ pub fn complete(gpa: Allocator, arena: Allocator, name: []const u8, source: []co
             for (color_names.names, items) |n, *it| it.* = .{
                 .label = n.name,
                 .kind = .constant,
-                .detail = try std.fmt.allocPrint(arena, "#{X:0>6}", .{n.rgb}),
+                .detail = try arena.print("#{X:0>6}", .{n.rgb}),
                 .color = n.rgb,
             };
             return .{ .items = items, .start = at.start, .end = at.end };
@@ -162,7 +162,7 @@ fn hooks(gpa: Allocator, arena: Allocator, source: []const u8, ctx: cursor.Conte
     _ = try vm.compileSession();
     const written = try cursor.structMethods(gpa, arena, source, ctx.start);
     const from = if (ctx.kind == .method_name) ctx.decl_start else ctx.start;
-    const line_start = if (std.mem.lastIndexOfScalar(u8, source[0..from], '\n')) |n| n + 1 else 0;
+    const line_start = if (std.mem.findScalarLast(u8, source[0..from], '\n')) |n| n + 1 else 0;
     var indent_end = line_start;
     while (indent_end < from and (source[indent_end] == ' ' or source[indent_end] == '\t')) indent_end += 1;
     const indent = source[line_start..indent_end];
@@ -176,7 +176,7 @@ fn hooks(gpa: Allocator, arena: Allocator, source: []const u8, ctx: cursor.Conte
         }
         header.writer.writeByte(')') catch return error.OutOfMemory;
         const head = header.written();
-        const insert = try std.fmt.allocPrint(arena, "{s} {{\n{s}    \n{s}}}", .{ head, indent, indent });
+        const insert = try arena.print("{s} {{\n{s}    \n{s}}}", .{ head, indent, indent });
         try list.append(arena, .{
             .label = try arena.dupe(u8, hook.name),
             .kind = .method,
@@ -235,15 +235,15 @@ fn elsewhere(gpa: Allocator, arena: Allocator, name: []const u8, source: []const
         const alias = imported orelse try imports.aliasFor(arena, path, here);
         const also: ?Also = if (imported == null) .{
             .at = here.importPlace(source),
-            .text = try std.fmt.allocPrint(arena, "const {s} = @import(\"{s}\");\n", .{ alias, path }),
+            .text = try arena.print("const {s} = @import(\"{s}\");\n", .{ alias, path }),
         } else null;
         for (there.decls) |d| try list.append(arena, .{
             .label = d.name,
             .kind = d.kind,
-            .detail = try std.fmt.allocPrint(arena, "{s}.{s}, from {s}", .{ alias, d.name, path }),
-            .doc = if (imported == null) try std.fmt.allocPrint(arena, "Put in as `{s}.{s}`, with `const {s} = @import(\"{s}\");` at the top.", .{ alias, d.name, alias, path }) else null,
+            .detail = try arena.print("{s}.{s}, from {s}", .{ alias, d.name, path }),
+            .doc = if (imported == null) try arena.print("Put in as `{s}.{s}`, with `const {s} = @import(\"{s}\");` at the top.", .{ alias, d.name, alias, path }) else null,
             .rank = 3,
-            .insert = try std.fmt.allocPrint(arena, "{s}.{s}", .{ alias, d.name }),
+            .insert = try arena.print("{s}.{s}", .{ alias, d.name }),
             .also = also,
         });
     }
@@ -400,7 +400,7 @@ const Adder = struct {
         const e = p.enumOf(p.isOptional(wanted) orelse wanted) orelse return;
         for (e.members, 0..) |n, i| {
             const at: ?diag.Location = if (i < e.spans.len) .{ .file = e.file, .span = e.spans[i] } else null;
-            try ad.declared(try std.fmt.allocPrint(ad.arena, ".{s}", .{n}), .enum_member, e.self_type, at, 0);
+            try ad.declared(try ad.arena.print(".{s}", .{n}), .enum_member, e.self_type, at, 0);
         }
     }
 
@@ -484,7 +484,7 @@ pub fn signatureHelp(gpa: Allocator, arena: Allocator, name: []const u8, source:
     }) catch return error.OutOfMemory;
     if (label.written().len == 0) return null;
     const params = try paramsOf(arena, label.written());
-    const variadic = std.mem.indexOf(u8, label.written(), "...)") != null;
+    const variadic = std.mem.find(u8, label.written(), "...)") != null;
     const last: u32 = @intCast(@max(params.len, 1) - 1);
     return .{
         .label = label.written(),
@@ -498,7 +498,7 @@ pub fn signatureHelp(gpa: Allocator, arena: Allocator, name: []const u8, source:
 /// without the `self` a method called on a value is given already.
 fn writeWithoutSelf(w: *Writer, detail: []const u8, skip_self: bool) Writer.Error!void {
     const text = if (std.mem.startsWith(u8, detail, "fn ")) detail[3..] else detail;
-    const open = std.mem.indexOfScalar(u8, text, '(') orelse return w.writeAll(text);
+    const open = std.mem.findScalar(u8, text, '(') orelse return w.writeAll(text);
     try w.writeAll(text[0 .. open + 1]);
     var rest = text[open + 1 ..];
     if (skip_self and std.mem.startsWith(u8, rest, "self")) {
@@ -512,7 +512,7 @@ fn writeWithoutSelf(w: *Writer, detail: []const u8, skip_self: bool) Writer.Erro
 /// at the commas not inside brackets or strings.
 fn paramsOf(arena: Allocator, label: []const u8) Allocator.Error![]const [2]u32 {
     var list: std.ArrayList([2]u32) = .empty;
-    const open = std.mem.indexOfScalar(u8, label, '(') orelse return list.items;
+    const open = std.mem.findScalar(u8, label, '(') orelse return list.items;
     var depth: usize = 0;
     var start = open + 1;
     var i = start;

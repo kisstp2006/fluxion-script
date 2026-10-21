@@ -124,7 +124,7 @@ test "the tasks of an owner that is gone are stopped, and what waits for one fai
     try testing.expectEqual(@as(i64, 10), vm.get(m, "rang").?.asInt());
     const watcher = watching.as(object.Task);
     try testing.expectEqual(object.Task.State.failed, watcher.state);
-    try testing.expect(std.mem.indexOf(u8, watcher.failure.?, "its owner is gone") != null);
+    try testing.expect(std.mem.find(u8, watcher.failure.?, "its owner is gone") != null);
 }
 
 test "a host makes an instance with its defaults, and calls what it declares" {
@@ -296,8 +296,8 @@ test "the host gives every struct its members, and every module its globals" {
     // One a script makes has none, and printing leaves it out.
     try testing.expectEqual(Tag.null, (try vm.callName(m, "made", &.{})).tag);
     _ = try vm.callName(m, "show", &.{});
-    try testing.expect(std.mem.indexOf(u8, out.written(), "speed") != null);
-    try testing.expect(std.mem.indexOf(u8, out.written(), "entity") == null);
+    try testing.expect(std.mem.find(u8, out.written(), "speed") != null);
+    try testing.expect(std.mem.find(u8, out.written(), "entity") == null);
     try testing.expectEqual(@as(i64, 42), (try vm.callName(m, "game", &.{})).asInt());
 
     try testing.expectError(error.Panic, vm.instantiate(class, &.{.{ .name = "speed", .value = .int(1) }}));
@@ -593,10 +593,10 @@ test "an editor's completions and hovers know what the host gives" {
 
     const a = try service.Analysis.init(testing.allocator, "mover.flux", mover, options);
     defer a.deinit();
-    const on_entity = (try a.hover(arena.allocator(), @intCast(std.mem.indexOf(u8, mover, "entity; }").? + 1))).?;
+    const on_entity = (try a.hover(arena.allocator(), @intCast(std.mem.find(u8, mover, "entity; }").? + 1))).?;
     try testing.expectEqualStrings("entity: any", on_entity.code);
     try testing.expectEqualStrings("The entity this script is on.", on_entity.doc.?);
-    const on_app = (try a.hover(arena.allocator(), @intCast(std.mem.indexOf(u8, mover, "app;").? + 1))).?;
+    const on_app = (try a.hover(arena.allocator(), @intCast(std.mem.find(u8, mover, "app;").? + 1))).?;
     try testing.expectEqualStrings("The running game.", on_app.doc.?);
 }
 

@@ -569,7 +569,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
             const slot = base + i.a;
             var nargs: usize = i.b;
             if (i.c & 2 != 0 and slot[1].tag == .undefined) {
-                std.mem.copyForwards(Value, slot[1..nargs], slot[2 .. nargs + 1]);
+                @memmove(slot[1..nargs], slot[2 .. nargs + 1]);
                 nargs -= 1;
             }
             frame.ip = ip + 1;
@@ -639,7 +639,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
                     },
                     .method => {
                         const m = slot[0].as(object.Method);
-                        std.mem.copyBackwards(Value, slot[2 .. nargs + 2], slot[1 .. nargs + 1]);
+                        @memmove(slot[2 .. nargs + 2], slot[1 .. nargs + 1]);
                         slot[1] = m.receiver;
                         slot[0] = m.function;
                         nargs += 1;
@@ -687,7 +687,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
         .newlist => {
             const i = at(ip);
             frame.ip = ip;
-            const check: types.Check = @enumFromInt(ip[1]);
+            const check: types.Check = @fromBackingInt(ip[1]);
             base[i.a] = .fromObj(.list, &(try make.list(vm, i.b, check)).obj);
             ip += 2;
             continue :dispatch at(ip).op;
@@ -707,8 +707,8 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
         .newmap => {
             const i = at(ip);
             frame.ip = ip;
-            const key: types.Check = @enumFromInt(i.b);
-            const value: types.Check = @enumFromInt(i.c);
+            const key: types.Check = @fromBackingInt(i.b);
+            const value: types.Check = @fromBackingInt(i.c);
             base[i.a] = .fromObj(.map, &(try make.map(vm, key, value)).obj);
             ip += 1;
             continue :dispatch at(ip).op;
@@ -897,7 +897,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
         },
         .check => {
             const i = at(ip);
-            const c: types.Check = @enumFromInt(i.bx());
+            const c: types.Check = @fromBackingInt(i.bx());
             base[i.a] = vm.checks.coerce(c, base[i.a]) orelse {
                 frame.ip = ip;
                 return failedCheck(vm, c, base[i.a]);
@@ -907,7 +907,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
         },
         .check_param => {
             const i = at(ip);
-            const c: types.Check = @enumFromInt(i.bx());
+            const c: types.Check = @fromBackingInt(i.bx());
             base[i.a] = vm.checks.coerce(c, base[i.a]) orelse {
                 frame.ip = ip;
                 const name = if (i.a < proto.param_names.len) proto.param_names[i.a].bytes() else "?";
@@ -937,7 +937,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
         },
         .is => {
             const i = at(ip);
-            base[i.a] = .boolean(vm.checks.accepts(@enumFromInt(ip[1]), base[i.b]));
+            base[i.a] = .boolean(vm.checks.accepts(@fromBackingInt(ip[1]), base[i.b]));
             ip += 2;
             continue :dispatch at(ip).op;
         },
@@ -1079,7 +1079,7 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
         },
         _ => {
             frame.ip = ip;
-            return vm.fail("bad instruction {d}", .{@intFromEnum(at(ip).op)});
+            return vm.fail("bad instruction {d}", .{@backingInt(at(ip).op)});
         },
     }
 }

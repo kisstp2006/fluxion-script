@@ -180,7 +180,7 @@ pub const Parser = struct {
     pub fn newlineBefore(p: *const Parser, index: usize) bool {
         if (index == 0) return true;
         const gap = p.source[p.tokens[index - 1].end..p.tokens[index].start];
-        return std.mem.indexOfScalar(u8, gap, '\n') != null;
+        return std.mem.findScalar(u8, gap, '\n') != null;
     }
 
     /// Skips to where the next statement probably starts, so one mistake is
@@ -218,7 +218,7 @@ pub const Parser = struct {
 pub fn found(p: *const Parser, t: Token) Allocator.Error![]const u8 {
     const bytes = p.textOf(t);
     return switch (t.kind) {
-        .identifier, .int, .float => if (bytes.len <= 32) try std.fmt.allocPrint(p.arena, "`{s}`", .{bytes}) else t.kind.describe(),
+        .identifier, .int, .float => if (bytes.len <= 32) try p.arena.print("`{s}`", .{bytes}) else t.kind.describe(),
         else => t.kind.describe(),
     };
 }

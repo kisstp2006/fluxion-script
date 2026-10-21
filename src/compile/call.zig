@@ -178,7 +178,7 @@ pub fn call(f: *Func, e: *const ast.Expr, dst: ?u8) Error!Operand {
     // back is checked, as the declaration's own result need not be.
     if (!direct and known == .signature and ret != .void and ret != .never and !Compiler.dynamic(ret)) {
         const check = try c.pool.check(&c.vm.checks, c.vm.gpa, ret);
-        if (check != .any) try f.abx(.check, base, @intCast(@intFromEnum(check)));
+        if (check != .any) try f.abx(.check, base, @intCast(@backingInt(check)));
     }
     if (ret == .never) f.reachable = false;
     f.release(base + 1);

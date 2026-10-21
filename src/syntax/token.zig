@@ -201,7 +201,7 @@ pub const Kind = enum(u8) {
     }
 
     pub fn isKeyword(kind: Kind) bool {
-        return @intFromEnum(kind) >= @intFromEnum(Kind.kw_and) and @intFromEnum(kind) <= @intFromEnum(Kind.kw_while);
+        return @backingInt(kind) >= @backingInt(Kind.kw_and) and @backingInt(kind) <= @backingInt(Kind.kw_while);
     }
 };
 

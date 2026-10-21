@@ -143,7 +143,7 @@ pub fn compile(f: *Func, e: *const ast.Expr, dst: ?u8, expected: Type) Error!Ope
             const t = try @import("resolve.zig").typeExpr(c, x.type);
             const out = try binary.result(f, dst, mark);
             try f.abc(.is, out, v.reg, 0);
-            try f.emitWord(@intFromEnum(try c.pool.check(&c.vm.checks, c.vm.gpa, t)));
+            try f.emitWord(@backingInt(try c.pool.check(&c.vm.checks, c.vm.gpa, t)));
             return .{ .reg = out, .type = .bool, .temp = dst == null };
         },
         .call => return call.call(f, e, dst),
@@ -317,7 +317,7 @@ fn list(f: *Func, items: []const *ast.Expr, dst: ?u8, expected: Type) Error!Oper
     if (elem == .unknown) elem = if (inferred) |t| (if (t == .null or t == .void) .any else t) else .any;
     const t = try c.pool.list(elem);
     const check = try c.pool.check(&c.vm.checks, c.vm.gpa, elem);
-    f.code.items[new_at + 1] = @intFromEnum(check);
+    f.code.items[new_at + 1] = @backingInt(check);
     f.release(mark);
     return .{ .reg = out, .type = t, .temp = dst == null };
 }
@@ -359,10 +359,10 @@ fn mapLiteral(f: *Func, entries: []const ast.MapEntry, dst: ?u8, expected: Type)
     if (value == .unknown or value == .null) value = .any;
     const kc = try c.pool.check(&c.vm.checks, c.vm.gpa, key);
     const vc = try c.pool.check(&c.vm.checks, c.vm.gpa, value);
-    if (@intFromEnum(kc) > 255 or @intFromEnum(vc) > 255) {
+    if (@backingInt(kc) > 255 or @backingInt(vc) > 255) {
         _ = try c.err(f.span, "too many distinct map types in this program", .{});
     }
-    f.code.items[new_at] = @import("../vm/code.zig").Instr.abc(.newmap, out, @truncate(@intFromEnum(kc)), @truncate(@intFromEnum(vc))).word();
+    f.code.items[new_at] = @import("../vm/code.zig").Instr.abc(.newmap, out, @truncate(@backingInt(kc)), @truncate(@backingInt(vc))).word();
     return .{ .reg = out, .type = try c.pool.map(key, value), .temp = dst == null };
 }
 

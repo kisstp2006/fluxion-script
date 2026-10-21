@@ -19,7 +19,7 @@ pub fn build(b: *std.Build) void {
 
     const run_cli = b.addRunArtifact(cli);
     run_cli.step.dependOn(b.getInstallStep());
-    if (b.args) |args| run_cli.addArgs(args);
+    run_cli.addPassthruArgs();
     b.step("run", "Run the flux command line: zig build run -- run file.flux").dependOn(&run_cli.step);
 
     // The C library: `zig build` installs it with its header, for a program
@@ -76,7 +76,7 @@ pub fn build(b: *std.Build) void {
     });
     const run_fuzz = b.addRunArtifact(fuzz);
     run_fuzz.setCwd(b.path("."));
-    if (b.args) |args| run_fuzz.addArgs(args);
+    run_fuzz.addPassthruArgs();
     b.step("fuzz", "Compile and run broken sources until something crashes").dependOn(&run_fuzz.step);
 
     const test_step = b.step("test", "Run the test suite");
@@ -119,7 +119,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "fluxion-script-c-tests", .root_module = c_test_mod })).step);
 }
 
-fn scriptModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+fn scriptModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Module {
     const text = b.dependency("fluxion_text", .{ .target = target, .optimize = optimize });
     const hash = b.dependency("fluxion_hash", .{ .target = target, .optimize = optimize });
     const json = b.dependency("fluxion_json", .{ .target = target, .optimize = optimize });

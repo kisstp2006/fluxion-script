@@ -49,6 +49,7 @@
 //! ```
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const Allocator = std.mem.Allocator;
 
 const reflect = @import("fluxion_reflect");
@@ -73,7 +74,7 @@ pub const format_version: u8 = 1;
 pub const code_version: u64 = blk: {
     @setEvalBranchQuota(20_000);
     var hash = std.hash.Wyhash.init(0);
-    for (@typeInfo(code.Op).@"enum".fields) |field| {
+    for (fx_meta.enumFields(@typeInfo(code.Op).@"enum")) |field| {
         hash.update(field.name);
         hash.update(";");
     }
@@ -317,7 +318,7 @@ const Saver = struct {
     }
 
     fn fail(s: *Saver, comptime fmt: []const u8, args: anytype) Error {
-        s.why = std.fmt.bufPrint(&s.why_buffer, fmt, args) catch s.why_buffer[0..];
+        s.why = std.mem.print(&s.why_buffer, fmt, args) catch s.why_buffer[0..];
         return error.Unsaveable;
     }
 
@@ -349,7 +350,7 @@ const Saver = struct {
         while (at < s.queue.items.len) : (at += 1) {
             piece.bytes.clearRetainingCapacity();
             const kind = try s.writeObject(&piece, s.queue.items[at]);
-            try objects.byte(@intFromEnum(kind));
+            try objects.byte(@backingInt(kind));
             try objects.blob(piece.bytes.items);
         }
 
@@ -402,37 +403,37 @@ const Saver = struct {
 
     fn value(s: *Saver, out: *Out, v: Value) Error!void {
         switch (v.tag) {
-            .null => try out.byte(@intFromEnum(ValueTag.null)),
-            .bool => try out.byte(@intFromEnum(if (v.asBool()) ValueTag.true else ValueTag.false)),
+            .null => try out.byte(@backingInt(ValueTag.null)),
+            .bool => try out.byte(@backingInt(if (v.asBool()) ValueTag.true else ValueTag.false)),
             .int => {
-                try out.byte(@intFromEnum(ValueTag.int));
+                try out.byte(@backingInt(ValueTag.int));
                 try out.int(v.asInt());
             },
             .float => {
-                try out.byte(@intFromEnum(ValueTag.float));
+                try out.byte(@backingInt(ValueTag.float));
                 try out.fixed(u64, v.raw);
             },
             .vec2 => {
-                try out.byte(@intFromEnum(ValueTag.vec2));
+                try out.byte(@backingInt(ValueTag.vec2));
                 try out.fixed(u64, v.raw);
             },
             .vec3 => {
-                try out.byte(@intFromEnum(ValueTag.vec3));
+                try out.byte(@backingInt(ValueTag.vec3));
                 try out.fixed(u64, v.raw);
                 try out.fixed(u32, v.extra);
             },
-            .undefined => try out.byte(@intFromEnum(ValueTag.undefined)),
+            .undefined => try out.byte(@backingInt(ValueTag.undefined)),
             .enum_value => {
-                try out.byte(@intFromEnum(ValueTag.enum_value));
+                try out.byte(@backingInt(ValueTag.enum_value));
                 try out.uint(try s.id(v.obj()));
                 try out.uint(v.extra);
             },
             .host_type => {
-                try out.byte(@intFromEnum(ValueTag.host_type));
+                try out.byte(@backingInt(ValueTag.host_type));
                 try out.uint(try s.hostType(v.asHostType()));
             },
             .string, .list, .map, .instance, .function, .native, .method, .class, .enum_type, .module, .task, .signal, .@"error", .color, .quat, .handle => {
-                try out.byte(@intFromEnum(ValueTag.object));
+                try out.byte(@backingInt(ValueTag.object));
                 try out.uint(try s.id(v.obj()));
             },
             .range, _ => return s.fail("it holds a value that is not one a script keeps", .{}),
@@ -543,7 +544,7 @@ const Saver = struct {
                 try out.uint(try s.id(&n.obj));
             } else {
                 var buffer: [16]u8 = undefined;
-                const kept = try s.vm.intern(std.fmt.bufPrint(&buffer, "_{d}", .{i}) catch unreachable);
+                const kept = try s.vm.intern(std.mem.print(&buffer, "_{d}", .{i}) catch unreachable);
                 try out.uint(try s.id(&kept.obj));
             }
         }
@@ -557,8 +558,8 @@ const Saver = struct {
             const instr = code.Instr.of(p.code[i]);
             var word = instr;
             switch (instr.op) {
-                .check, .check_param => word = .abx(instr.op, instr.a, @intCast(try s.check(@enumFromInt(instr.bx())))),
-                .newmap => word = .abc(.newmap, instr.a, @intCast(try s.check(@enumFromInt(instr.b))), @intCast(try s.check(@enumFromInt(instr.c)))),
+                .check, .check_param => word = .abx(instr.op, instr.a, @intCast(try s.check(@fromBackingInt(instr.bx())))),
+                .newmap => word = .abc(.newmap, instr.a, @intCast(try s.check(@fromBackingInt(instr.b))), @intCast(try s.check(@fromBackingInt(instr.c)))),
                 .from_string => word = .abx(.from_string, instr.a, @intCast(try s.hostType(s.vm.options.host_types[instr.bx()].type))),
                 else => {},
             }
@@ -567,7 +568,7 @@ const Saver = struct {
             if (width == 2) {
                 const second = p.code[i + 1];
                 const kept: u32 = switch (instr.op) {
-                    .is, .newlist => try s.check(@enumFromInt(second)),
+                    .is, .newlist => try s.check(@fromBackingInt(second)),
                     else => second,
                 };
                 try out.fixed(u32, kept);
@@ -722,40 +723,40 @@ const Saver = struct {
     /// time: whatever it is made of first, so the loader meets each part
     /// before the check that holds it.
     fn check(s: *Saver, c: types.Check) Error!u32 {
-        if (c.tableIndex() == null) return @intFromEnum(c);
+        if (c.tableIndex() == null) return @backingInt(c);
         if (s.check_ids.get(c)) |got| return got;
         const info = s.vm.checks.get(c).?;
         var entry: Out = .{ .gpa = s.gpa };
         defer entry.deinit();
         switch (info) {
             .optional => |inner| {
-                try entry.byte(@intFromEnum(CheckKind.optional));
+                try entry.byte(@backingInt(CheckKind.optional));
                 try entry.uint(try s.check(inner));
             },
             .list_of => |inner| {
-                try entry.byte(@intFromEnum(CheckKind.list_of));
+                try entry.byte(@backingInt(CheckKind.list_of));
                 try entry.uint(try s.check(inner));
             },
             .map_of => |kv| {
-                try entry.byte(@intFromEnum(CheckKind.map_of));
+                try entry.byte(@backingInt(CheckKind.map_of));
                 try entry.uint(try s.check(kv.key));
                 try entry.uint(try s.check(kv.value));
             },
             .class => |cls| {
-                try entry.byte(@intFromEnum(CheckKind.class));
+                try entry.byte(@backingInt(CheckKind.class));
                 try entry.uint(try s.id(&cls.obj));
             },
             .enum_type => |e| {
-                try entry.byte(@intFromEnum(CheckKind.enum_type));
+                try entry.byte(@backingInt(CheckKind.enum_type));
                 try entry.uint(try s.id(&e.obj));
             },
             .error_union => |inner| {
-                try entry.byte(@intFromEnum(CheckKind.error_union));
+                try entry.byte(@backingInt(CheckKind.error_union));
                 try entry.uint(try s.check(inner));
             },
-            .function => try entry.byte(@intFromEnum(CheckKind.function)),
+            .function => try entry.byte(@backingInt(CheckKind.function)),
             .host => |t| {
-                try entry.byte(@intFromEnum(CheckKind.host));
+                try entry.byte(@backingInt(CheckKind.host));
                 try entry.uint(try s.hostType(t));
             },
         }
@@ -1152,8 +1153,8 @@ const Loader = struct {
 
     fn checkAt(l: *Loader, id: u64) Error!types.Check {
         if (id < types.Check.first_table) {
-            if (id > @intFromEnum(types.Check.quat)) return error.Damaged;
-            return @enumFromInt(id);
+            if (id > @backingInt(types.Check.quat)) return error.Damaged;
+            return @fromBackingInt(@intCast(id));
         }
         const index = id - types.Check.first_table;
         if (index >= l.checks.items.len) return error.Damaged;
@@ -1249,8 +1250,8 @@ const Loader = struct {
             if (std.enums.tagName(code.Op, op) == null) return error.Damaged;
             var word = instr;
             switch (op) {
-                .check, .check_param => word = .abx(op, instr.a, std.math.cast(u16, @intFromEnum(try l.checkAt(instr.bx()))) orelse return l.fail("it checks more types than one function can", .{})),
-                .newmap => word = .abc(.newmap, instr.a, std.math.cast(u8, @intFromEnum(try l.checkAt(instr.b))) orelse return l.fail("it checks more types than a map can", .{}), std.math.cast(u8, @intFromEnum(try l.checkAt(instr.c))) orelse return l.fail("it checks more types than a map can", .{})),
+                .check, .check_param => word = .abx(op, instr.a, std.math.cast(u16, @backingInt(try l.checkAt(instr.bx()))) orelse return l.fail("it checks more types than one function can", .{})),
+                .newmap => word = .abc(.newmap, instr.a, std.math.cast(u8, @backingInt(try l.checkAt(instr.b))) orelse return l.fail("it checks more types than a map can", .{}), std.math.cast(u8, @backingInt(try l.checkAt(instr.c))) orelse return l.fail("it checks more types than a map can", .{})),
                 .from_string => word = .abx(.from_string, instr.a, try l.hostTypeIndex(try l.hostTypeAt(instr.bx()))),
                 else => {},
             }
@@ -1260,7 +1261,7 @@ const Loader = struct {
                 if (w + 1 >= words) return error.Damaged;
                 const second = try in.fixed(u32);
                 p.code[w + 1] = switch (op) {
-                    .is, .newlist => @intFromEnum(try l.checkAt(second)),
+                    .is, .newlist => @backingInt(try l.checkAt(second)),
                     else => second,
                 };
             }

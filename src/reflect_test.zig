@@ -140,8 +140,8 @@ test "a tagged union's empty arm goes and comes by its name" {
         \\fn wrong(s: Screen) { s.setFill(.sideways); }
     ));
     try vm.writeDiagnostics(&diagnostics.writer, .{});
-    try testing.expect(std.mem.indexOf(u8, diagnostics.written(), "`Fill.exclusive` holds a u32") != null);
-    try testing.expect(std.mem.indexOf(u8, diagnostics.written(), "`Fill` has no arm `sideways`") != null);
+    try testing.expect(std.mem.find(u8, diagnostics.written(), "`Fill.exclusive` holds a u32") != null);
+    try testing.expect(std.mem.find(u8, diagnostics.written(), "`Fill` has no arm `sideways`") != null);
 }
 
 test "a handle the script owns is freed with it" {

@@ -107,7 +107,7 @@ test "a new field moves instances to the new layout, by name" {
     try testing.expectEqual(@as(f64, 2), (try vm.callName(m, "scale", &.{})).asFloat());
     try testing.expectEqual(@as(usize, 5), held.as(object.Instance).fields().len);
     try testing.expectEqual(@as(usize, 1), warnings(vm));
-    try testing.expect(std.mem.indexOf(u8, vm.diagnostics.items.items[0].message, "`P.hp` is declared as another type now") != null);
+    try testing.expect(std.mem.find(u8, vm.diagnostics.items.items[0].message, "`P.hp` is declared as another type now") != null);
 }
 
 test "code that does not compile changes nothing" {
@@ -158,7 +158,7 @@ test "stored enum members follow their names" {
     try testing.expectEqualStrings("State", report.changed.?);
     try testing.expect((try vm.callName(m, "check", &.{})).asBool());
     try testing.expectEqual(@as(usize, 1), warnings(vm));
-    try testing.expect(std.mem.indexOf(u8, vm.diagnostics.items.items[0].message, "now holds `.run`") != null);
+    try testing.expect(std.mem.find(u8, vm.diagnostics.items.items[0].message, "now holds `.run`") != null);
 }
 
 test "a changed signature stops tasks in old code, and old lambdas refuse to run" {
@@ -189,7 +189,7 @@ test "a changed signature stops tasks in old code, and old lambdas refuse to run
     try vm.update(3.0);
     try testing.expectEqual(@as(i64, 1), try int(vm, m, "count"));
     try testing.expectError(error.Panic, vm.call(vm.get(m, "later").?, &.{.int(1)}));
-    try testing.expect(std.mem.indexOf(u8, vm.panic.?.message, "from before a reload") != null);
+    try testing.expect(std.mem.find(u8, vm.panic.?.message, "from before a reload") != null);
     vm.clearPanic();
 }
 
@@ -323,7 +323,7 @@ test "signals keep their connections; methods connected go on, old lambdas are l
         \\fn count() int { return door.count; }
     );
     try testing.expectEqual(@as(usize, 1), warnings(vm));
-    try testing.expect(std.mem.indexOf(u8, vm.diagnostics.items.items[0].message, "connection is dropped") != null);
+    try testing.expect(std.mem.find(u8, vm.diagnostics.items.items[0].message, "connection is dropped") != null);
     _ = try vm.callName(m, "open", &.{});
     try testing.expectEqual(@as(i64, 11), try int(vm, m, "count"));
 }

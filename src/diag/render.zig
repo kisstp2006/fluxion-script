@@ -237,7 +237,7 @@ fn lineBlock(
 
 fn byteColumn(source: []const u8, offset: u32) u32 {
     const at = @min(offset, source.len);
-    const nl = std.mem.lastIndexOfScalar(u8, source[0..at], '\n') orelse return @intCast(at);
+    const nl = std.mem.findScalarLast(u8, source[0..at], '\n') orelse return @intCast(at);
     return @intCast(at - nl - 1);
 }
 
@@ -339,8 +339,8 @@ test "an error points at its span with the line under the header" {
     const file = try sources.add("player.flux", "struct Player {\n    var hp: int = 100;\n}\nfn f(p: Player) {\n    p.hp = \"full\";\n}\n");
     var list: diag.Diagnostics = .init(testing.allocator);
     defer list.deinit();
-    const start: u32 = @intCast(std.mem.indexOf(u8, sources.get(file).?.text, "\"full\"").?);
-    const decl: u32 = @intCast(std.mem.indexOf(u8, sources.get(file).?.text, "var hp").?);
+    const start: u32 = @intCast(std.mem.find(u8, sources.get(file).?.text, "\"full\"").?);
+    const decl: u32 = @intCast(std.mem.find(u8, sources.get(file).?.text, "var hp").?);
     _ = try (try (try (try list.err(.{ .file = file, .span = .{ .start = start, .end = start + 6 } }, "cannot assign a string to `hp`, which is an int", .{}))
         .text("this is a string", .{}))
         .label(.{ .file = file, .span = .{ .start = decl, .end = decl + 17 } }, "`hp` is declared here", .{}))
@@ -365,22 +365,22 @@ test "an error points at its span with the line under the header" {
 test "a long line is cut to the part around the mistake" {
     var sources: Sources = .init(testing.allocator);
     defer sources.deinit();
-    const text = "const s = \"" ++ "x" ** 300 ++ "\"; const n: int = s;\n";
+    const text = "const s = \"" ++ &@as([300:0]u8, @splat('x')) ++ "\"; const n: int = s;\n";
     const file = try sources.add("long.flux", text);
     var list: diag.Diagnostics = .init(testing.allocator);
     defer list.deinit();
-    const at: u32 = @intCast(std.mem.lastIndexOfScalar(u8, text, 's').?);
+    const at: u32 = @intCast(std.mem.findScalarLast(u8, text, 's').?);
     _ = try (try list.err(.{ .file = file, .span = .{ .start = at, .end = at + 1 } }, "the variable must be int, not string", .{})).text("this is string", .{});
     var buffer: [1024]u8 = undefined;
     var w: Writer = .fixed(&buffer);
     try all(&w, &sources, &list, .{});
     const out = w.buffered();
-    try testing.expect(std.mem.indexOf(u8, out, "1 | ...xxxxx") != null);
-    try testing.expect(std.mem.indexOf(u8, out, "x" ** 200) == null);
-    const shown = std.mem.indexOf(u8, out, "= s;").? + 2;
-    const caret = std.mem.indexOf(u8, out, "^ this is string").?;
-    const line_start = std.mem.lastIndexOfScalar(u8, out[0..shown], '\n').? + 1;
-    const caret_line = std.mem.lastIndexOfScalar(u8, out[0..caret], '\n').? + 1;
+    try testing.expect(std.mem.find(u8, out, "1 | ...xxxxx") != null);
+    try testing.expect(std.mem.find(u8, out, &@as([200:0]u8, @splat('x'))) == null);
+    const shown = std.mem.find(u8, out, "= s;").? + 2;
+    const caret = std.mem.find(u8, out, "^ this is string").?;
+    const line_start = std.mem.findScalarLast(u8, out[0..shown], '\n').? + 1;
+    const caret_line = std.mem.findScalarLast(u8, out[0..caret], '\n').? + 1;
     try testing.expectEqual(shown - line_start, caret - caret_line);
 }
 
@@ -394,7 +394,7 @@ test "tabs are shown as spaces and the caret follows them" {
     var buffer: [512]u8 = undefined;
     var w: Writer = .fixed(&buffer);
     try all(&w, &sources, &list, .{});
-    try testing.expect(std.mem.indexOf(u8, w.buffered(), "1 |     x = y;\n  |         ^\n") != null);
+    try testing.expect(std.mem.find(u8, w.buffered(), "1 |     x = y;\n  |         ^\n") != null);
 }
 
 test "json lines carry the place and the labels" {

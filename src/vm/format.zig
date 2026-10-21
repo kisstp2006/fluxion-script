@@ -17,9 +17,9 @@ pub fn float(w: *Writer, f: f64) Writer.Error!void {
     var buf: [64]u8 = undefined;
     const magnitude = @abs(f);
     const scientific = magnitude >= 1e16 or (magnitude < 1e-5 and magnitude > 0);
-    const text = if (scientific) std.fmt.bufPrint(&buf, "{e}", .{f}) catch unreachable else std.fmt.bufPrint(&buf, "{d}", .{f}) catch unreachable;
+    const text = if (scientific) std.mem.print(&buf, "{e}", .{f}) catch unreachable else std.mem.print(&buf, "{d}", .{f}) catch unreachable;
     try w.writeAll(text);
-    if (std.mem.indexOfAny(u8, text, ".e") == null) try w.writeAll(".0");
+    if (std.mem.findAny(u8, text, ".e") == null) try w.writeAll(".0");
 }
 
 /// A vector's component at its own precision: an f32 0.6 is `0.6`, not the
@@ -27,9 +27,9 @@ pub fn float(w: *Writer, f: f64) Writer.Error!void {
 fn component(w: *Writer, f: f32) Writer.Error!void {
     if (std.math.isNan(f) or std.math.isInf(f)) return float(w, f);
     var buf: [48]u8 = undefined;
-    const text = std.fmt.bufPrint(&buf, "{d}", .{f}) catch unreachable;
+    const text = std.mem.print(&buf, "{d}", .{f}) catch unreachable;
     try w.writeAll(text);
-    if (std.mem.indexOfAny(u8, text, ".e") == null) try w.writeAll(".0");
+    if (std.mem.findAny(u8, text, ".e") == null) try w.writeAll(".0");
 }
 
 /// `v` as `print` shows it; `quoted` puts strings in quotes, as they are

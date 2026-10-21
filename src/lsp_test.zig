@@ -103,7 +103,7 @@ test "a session: open, ask, change, close" {
         const result = root.get("result");
         switch (id) {
             1 => try testing.expectEqualStrings("utf-16", result.get("capabilities").get("positionEncoding").asString().?),
-            2 => try testing.expect(std.mem.indexOf(u8, result.get("contents").get("value").asString().?, "fn Hero.heal(self, amount: int)") != null),
+            2 => try testing.expect(std.mem.find(u8, result.get("contents").get("value").asString().?, "fn Hero.heal(self, amount: int)") != null),
             3 => {
                 var labels: std.ArrayList(u8) = .empty;
                 defer labels.deinit(gpa);

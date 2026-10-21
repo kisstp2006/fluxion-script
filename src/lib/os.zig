@@ -59,7 +59,7 @@ pub fn install(vm: *Vm, h: *Host) std.mem.Allocator.Error!void {
 
 fn failed(vm: *Vm, err: anyerror, path: []const u8) Error!Value {
     var buf: [512]u8 = undefined;
-    const message = std.fmt.bufPrint(&buf, "{s}: {s}", .{ path, @errorName(err) }) catch path;
+    const message = std.mem.print(&buf, "{s}: {s}", .{ path, @errorName(err) }) catch path;
     return make.errorText(vm, @errorName(err), message);
 }
 
@@ -144,7 +144,7 @@ test "read_line gives each line once, the last without its break, then null" {
     defer vm.destroy();
     // Through a buffer of 64, as stdin is through one of 4096: a line may be
     // longer than the buffer.
-    var source: std.Io.Reader = .fixed("alpha\r\nbeta\n\n" ++ "x" ** 5000 ++ "\ngamma");
+    var source: std.Io.Reader = .fixed("alpha\r\nbeta\n\n" ++ &@as([5000:0]u8, @splat('x')) ++ "\ngamma");
     var buffer: [64]u8 = undefined;
     var input = source.limited(.unlimited, &buffer);
     var h: Host = .{ .io = testing.io, .args = &.{}, .start = std.Io.Timestamp.now(testing.io, .awake), .input = &input.interface };

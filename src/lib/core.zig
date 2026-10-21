@@ -80,7 +80,7 @@ fn str(vm: *Vm, args: []Value) Error!Value {
 fn parseFailed(vm: *Vm, name: []const u8, s: *object.String) Error!Value {
     var buf: [128]u8 = undefined;
     const shown = s.bytes()[0..@min(s.len, 64)];
-    const message = std.fmt.bufPrint(&buf, "\"{s}\" is not a number", .{shown}) catch "not a number";
+    const message = std.mem.print(&buf, "\"{s}\" is not a number", .{shown}) catch "not a number";
     return make.errorText(vm, name, message);
 }
 

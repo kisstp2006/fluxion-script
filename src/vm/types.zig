@@ -37,11 +37,11 @@ pub const Check = enum(u32) {
     pub const first_table = 32;
 
     pub fn fromTable(index: usize) Check {
-        return @enumFromInt(first_table + index);
+        return @fromBackingInt(@intCast(first_table + index));
     }
 
     pub fn tableIndex(c: Check) ?usize {
-        const n = @intFromEnum(c);
+        const n = @backingInt(c);
         return if (n >= first_table) n - first_table else null;
     }
 };

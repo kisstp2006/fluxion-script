@@ -98,18 +98,18 @@ pub const Diagnostics = struct {
 
         pub fn label(h: Handle, at: Location, comptime fmt: []const u8, args: anytype) Allocator.Error!Handle {
             const a = h.list.allocator();
-            try h.get().labels.append(a, .{ .at = at, .message = try std.fmt.allocPrint(a, fmt, args), .primary = false });
+            try h.get().labels.append(a, .{ .at = at, .message = try a.print(fmt, args), .primary = false });
             return h;
         }
 
         pub fn note(h: Handle, comptime fmt: []const u8, args: anytype) Allocator.Error!Handle {
             const a = h.list.allocator();
-            try h.get().notes.append(a, try std.fmt.allocPrint(a, fmt, args));
+            try h.get().notes.append(a, try a.print(fmt, args));
             return h;
         }
 
         pub fn help(h: Handle, comptime fmt: []const u8, args: anytype) Allocator.Error!Handle {
-            h.get().help = try std.fmt.allocPrint(h.list.allocator(), fmt, args);
+            h.get().help = try h.list.allocator().print(fmt, args);
             return h;
         }
 
@@ -117,7 +117,7 @@ pub const Diagnostics = struct {
         pub fn text(h: Handle, comptime fmt: []const u8, args: anytype) Allocator.Error!Handle {
             const d = h.get();
             for (d.labels.items) |*l| if (l.primary) {
-                l.message = try std.fmt.allocPrint(h.list.allocator(), fmt, args);
+                l.message = try h.list.allocator().print(fmt, args);
                 break;
             };
             return h;
@@ -132,7 +132,7 @@ pub const Diagnostics = struct {
         args: anytype,
     ) Allocator.Error!Handle {
         const a = self.allocator();
-        var d: Diagnostic = .{ .severity = severity, .message = try std.fmt.allocPrint(a, fmt, args) };
+        var d: Diagnostic = .{ .severity = severity, .message = try a.print(fmt, args) };
         try d.labels.append(a, .{ .at = at, .message = "", .primary = true });
         try self.items.append(a, d);
         switch (severity) {

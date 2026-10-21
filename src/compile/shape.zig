@@ -35,12 +35,12 @@ pub fn record(c: *Compiler) Error!void {
     for (c.enums.items) |e| try methods(c, e.info.name, e.info.methods);
 }
 
-fn methods(c: *Compiler, owner: []const u8, table: std.StringArrayHashMapUnmanaged(types.Method)) Error!void {
+fn methods(c: *Compiler, owner: []const u8, table: std.array_hash_map.String(types.Method)) Error!void {
     const a = c.pool.allocator();
     for (table.keys(), table.values()) |name, m| {
         var out: Writer.Allocating = .init(a);
         signature(c, m.sig, &out.writer) catch return error.OutOfMemory;
-        try c.info.members.put(a, try std.fmt.allocPrint(a, "{s}.{s}", .{ owner, name }), out.written());
+        try c.info.members.put(a, try a.print("{s}.{s}", .{ owner, name }), out.written());
     }
 }
 

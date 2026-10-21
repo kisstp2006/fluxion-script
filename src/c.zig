@@ -57,7 +57,7 @@ const CVm = struct {
 /// else Zig's allocator for many threads.
 const gpa = if (builtin.link_libc)
     std.heap.c_allocator
-else if (builtin.cpu.arch.isWasm())
+else if (builtin.target.cpu.arch.isWasm())
     std.heap.wasm_allocator
 else
     std.heap.smp_allocator;
@@ -209,7 +209,7 @@ export fn flux_string(c: *CVm, bytes: [*]const u8, len: usize, out: *Value) Stat
 
 export fn flux_type_of(v: Value) c_int {
     return switch (v.tag) {
-        .null, .bool, .int, .float, .vec2, .vec3 => @intCast(@intFromEnum(v.tag)),
+        .null, .bool, .int, .float, .vec2, .vec3 => @intCast(@backingInt(v.tag)),
         .enum_value => 6,
         .string => 8,
         .list => 9,

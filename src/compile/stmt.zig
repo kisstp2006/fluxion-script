@@ -119,14 +119,14 @@ fn zeroValue(f: *Func, t: Type, dst: ?u8) Error!Operand {
     if (c.pool.listOf(t)) |elem| {
         const r = try expr.target(f, dst);
         try f.abc(.newlist, r, 0, 0);
-        try f.emitWord(@intFromEnum(try c.pool.check(&c.vm.checks, c.vm.gpa, elem)));
+        try f.emitWord(@backingInt(try c.pool.check(&c.vm.checks, c.vm.gpa, elem)));
         return .{ .reg = r, .type = t, .temp = dst == null };
     }
     if (c.pool.mapOf(t)) |kv| {
         const r = try expr.target(f, dst);
         const k = try c.pool.check(&c.vm.checks, c.vm.gpa, kv.key);
         const v = try c.pool.check(&c.vm.checks, c.vm.gpa, kv.value);
-        try f.abc(.newmap, r, @truncate(@intFromEnum(k)), @truncate(@intFromEnum(v)));
+        try f.abc(.newmap, r, @truncate(@backingInt(k)), @truncate(@backingInt(v)));
         return .{ .reg = r, .type = t, .temp = dst == null };
     }
     return expr.constant(f, dst, decl.zeroOf(c, t), t);

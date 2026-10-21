@@ -93,7 +93,7 @@ test "a function value gives back what its type says, or panics" {
     );
     try vm.run(m);
     try testing.expectError(error.Panic, vm.callName(m, "call_it", &.{}));
-    try testing.expect(std.mem.indexOf(u8, vm.panic.?.message, "int") != null);
+    try testing.expect(std.mem.find(u8, vm.panic.?.message, "int") != null);
     vm.clearPanic();
 }
 
@@ -162,7 +162,7 @@ test "an error nothing handles is refused when strict, and handled when not: pas
     }
     // What strict takes stays as it was: the error, printed.
     const printed = try vm.callName(m, "shown", &bad);
-    try testing.expect(std.mem.indexOf(u8, printed.as(@import("vm/object.zig").String).bytes(), "InvalidInt") != null);
+    try testing.expect(std.mem.find(u8, printed.as(@import("vm/object.zig").String).bytes(), "InvalidInt") != null);
 
     // Quiet: the same, and nothing said.
     const quiet = try Vm.create(testing.allocator, .{});

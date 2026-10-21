@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const fx_meta = @import("../fx_meta.zig");
 const Allocator = std.mem.Allocator;
 
 const diag = @import("../diag.zig");
@@ -214,7 +215,7 @@ host_docs: std.StringHashMapUnmanaged([]u8) = .empty,
 /// The host's types of the globals `declareGlobal` declared.
 global_types: std.StringHashMapUnmanaged(*const reflect.Type) = .empty,
 /// The host's types a script names, by their names: see `declareType`.
-named_types: std.StringArrayHashMapUnmanaged(*const reflect.Type) = .empty,
+named_types: std.array_hash_map.String(*const reflect.Type) = .empty,
 /// The names `declareType` gave the choices a declared type reaches: true
 /// while one has it, false once two wanted it.
 reached_types: std.StringHashMapUnmanaged(bool) = .empty,
@@ -402,7 +403,7 @@ pub fn create(gpa: Allocator, options: Options) Allocator.Error!*Vm {
     vm.fiber = &vm.main;
     vm.heap.paused += 1;
     errdefer vm.destroy();
-    inline for (@typeInfo(Names).@"struct".fields) |f| {
+    inline for (fx_meta.structFields(@typeInfo(Names).@"struct")) |f| {
         const text = if (comptime std.mem.eql(u8, f.name, "anonymous")) "<fn>" else f.name;
         @field(vm.names, f.name) = try vm.intern(text);
         try vm.hold(.fromObj(.string, &@field(vm.names, f.name).obj));
@@ -650,8 +651,8 @@ pub fn string(vm: *Vm, bytes: []const u8) Allocator.Error!Value {
 /// A string made from a format, without a buffer of its own.
 pub fn print(vm: *Vm, comptime fmt: []const u8, args: anytype) Allocator.Error!Value {
     var stack: [256]u8 = undefined;
-    if (std.fmt.bufPrint(&stack, fmt, args)) |text| return vm.string(text) else |_| {}
-    const text = try std.fmt.allocPrint(vm.gpa, fmt, args);
+    if (std.mem.print(&stack, fmt, args)) |text| return vm.string(text) else |_| {}
+    const text = try vm.gpa.print(fmt, args);
     defer vm.gpa.free(text);
     return vm.string(text);
 }
@@ -664,7 +665,7 @@ pub fn print(vm: *Vm, comptime fmt: []const u8, args: anytype) Allocator.Error!V
 /// instruction loop, which every call into a script pays for.
 pub noinline fn fail(vm: *Vm, comptime fmt: []const u8, args: anytype) Error {
     @branchHint(.cold);
-    const message = std.fmt.allocPrint(vm.gpa, fmt, args) catch return error.OutOfMemory;
+    const message = vm.gpa.print(fmt, args) catch return error.OutOfMemory;
     @import("panic.zig").raise(vm, message) catch return error.OutOfMemory;
     return error.Panic;
 }

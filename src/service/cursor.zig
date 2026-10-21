@@ -380,7 +380,7 @@ pub fn stringArgument(gpa: Allocator, source: []const u8, offset: u32) Allocator
     // of the call is not typed yet.
     if (is_closed and k + 1 < tokens.len) switch (tokens[k + 1].kind) {
         .r_paren, .comma, .eof => {},
-        else => if (std.mem.indexOfScalar(u8, source[t.end..tokens[k + 1].start], '\n') == null) return null,
+        else => if (std.mem.findScalar(u8, source[t.end..tokens[k + 1].start], '\n') == null) return null,
     };
     const site = (try call(gpa, source, t.start)) orelse return null;
     var c = k;
@@ -412,7 +412,7 @@ test "a string typed as a whole argument says whose call it is, and which argume
         // Outside the quotes.
         .{ .source = "app.actionDown(\"jump\"$)" },
     }) |case| {
-        const where = std.mem.indexOfScalar(u8, case.source, '$').?;
+        const where = std.mem.findScalar(u8, case.source, '$').?;
         const source = try std.mem.concat(gpa, u8, &.{ case.source[0..where], case.source[where + 1 ..] });
         defer gpa.free(source);
         const found = try stringArgument(gpa, source, @intCast(where));
@@ -544,9 +544,9 @@ const testing = std.testing;
 
 /// `$` marks the cursor.
 fn expectContext(source_with_cursor: []const u8, kind: Kind, word: []const u8) !void {
-    const cursor = std.mem.indexOfScalar(u8, source_with_cursor, '$').?;
+    const cursor = std.mem.findScalar(u8, source_with_cursor, '$').?;
     var buf: [512]u8 = undefined;
-    const source = try std.fmt.bufPrint(&buf, "{s}{s}", .{ source_with_cursor[0..cursor], source_with_cursor[cursor + 1 ..] });
+    const source = try std.mem.print(&buf, "{s}{s}", .{ source_with_cursor[0..cursor], source_with_cursor[cursor + 1 ..] });
     const ctx = try at(testing.allocator, source, @intCast(cursor));
     testing.expectEqual(kind, ctx.kind) catch |e| {
         std.debug.print("in `{s}`\n", .{source_with_cursor});
@@ -590,9 +590,9 @@ test "the call the cursor is among" {
         .{ "heal(Point{ .x = 1, .y = $", 0 },
     };
     for (cases) |case| {
-        const cursor = std.mem.indexOfScalar(u8, case[0], '$').?;
+        const cursor = std.mem.findScalar(u8, case[0], '$').?;
         var buf: [128]u8 = undefined;
-        const source = try std.fmt.bufPrint(&buf, "{s}{s}", .{ case[0][0..cursor], case[0][cursor + 1 ..] });
+        const source = try std.mem.print(&buf, "{s}{s}", .{ case[0][0..cursor], case[0][cursor + 1 ..] });
         const found = try call(testing.allocator, source, @intCast(cursor));
         testing.expectEqual(case[1], if (found) |c| c.arg else null) catch |e| {
             std.debug.print("in `{s}`\n", .{case[0]});
@@ -603,13 +603,13 @@ test "the call the cursor is among" {
 
 test "the line being typed is closed for the compiler" {
     const source = "fn f() {\n    heal(a, pla\n    var x = 1;\n}\n";
-    const start: u32 = @intCast(std.mem.indexOf(u8, source, "pla").?);
+    const start: u32 = @intCast(std.mem.find(u8, source, "pla").?);
     const out = try rewrite(testing.allocator, source, .{ .kind = .name, .start = start, .end = start + 3 });
     defer testing.allocator.free(out);
     try testing.expectEqualStrings("fn f() {\n    heal(a, " ++ Recorder.placeholder ++ ")\n    var x = 1;\n}\n", out);
 
     const closed_later = "heal(a,\n    pla\n);\n";
-    const s2: u32 = @intCast(std.mem.indexOf(u8, closed_later, "pla").?);
+    const s2: u32 = @intCast(std.mem.find(u8, closed_later, "pla").?);
     const out2 = try rewrite(testing.allocator, closed_later, .{ .kind = .name, .start = s2, .end = s2 + 3 });
     defer testing.allocator.free(out2);
     try testing.expectEqualStrings("heal(a,\n    " ++ Recorder.placeholder ++ "\n);\n", out2);

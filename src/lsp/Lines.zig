@@ -87,7 +87,7 @@ test "offsets and positions agree, in UTF-16 and in UTF-8" {
     const text = "var a = 1;\nvar \u{e9} = \"\u{1F600}x\";\n";
     var l: Lines = try .init(std.testing.allocator, text, .utf16);
     defer l.deinit(std.testing.allocator);
-    const x: u32 = @intCast(std.mem.indexOfScalar(u8, text, 'x').?);
+    const x: u32 = @intCast(std.mem.findScalar(u8, text, 'x').?);
     // `é` is one unit, the emoji two.
     try std.testing.expectEqual(Position{ .line = 1, .character = 11 }, l.position(x));
     try std.testing.expectEqual(x, l.offset(.{ .line = 1, .character = 11 }));

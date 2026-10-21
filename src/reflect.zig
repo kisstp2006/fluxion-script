@@ -63,7 +63,7 @@ fn isLive(h: *const object.Handle) bool {
 /// A type's own name, without the file it is in: what a script calls it.
 pub fn nameOf(t: *const reflect.Type) []const u8 {
     const full = t.name.slice();
-    const dot = std.mem.lastIndexOfScalar(u8, full, '.') orelse return full;
+    const dot = std.mem.findScalarLast(u8, full, '.') orelse return full;
     return full[dot + 1 ..];
 }
 

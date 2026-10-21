@@ -46,7 +46,7 @@ const program =
 
 /// Where `needle` is in the program, plus `past` bytes.
 fn at(needle: []const u8, past: usize) u32 {
-    return @intCast(std.mem.indexOf(u8, program, needle).? + past);
+    return @intCast(std.mem.find(u8, program, needle).? + past);
 }
 
 fn analyze() !*Analysis {
@@ -166,8 +166,8 @@ test "names are coloured by what they name" {
 
 /// Completions at `$` in `source`, the program followed by it.
 fn completions(arena: std.mem.Allocator, extra: []const u8) !service.Completions {
-    const cursor = std.mem.indexOfScalar(u8, extra, '$').?;
-    const source = try std.fmt.allocPrint(arena, "{s}{s}{s}", .{ program, extra[0..cursor], extra[cursor + 1 ..] });
+    const cursor = std.mem.findScalar(u8, extra, '$').?;
+    const source = try arena.print("{s}{s}{s}", .{ program, extra[0..cursor], extra[cursor + 1 ..] });
     return service.complete(testing.allocator, arena, "arena.flux", source, @intCast(program.len + cursor), .{});
 }
 
@@ -249,8 +249,8 @@ test "code that does not parse still gets what the file declares" {
 }
 
 fn signature(arena: std.mem.Allocator, extra: []const u8) !?service.Signature {
-    const cursor = std.mem.indexOfScalar(u8, extra, '$').?;
-    const source = try std.fmt.allocPrint(arena, "{s}{s}{s}", .{ program, extra[0..cursor], extra[cursor + 1 ..] });
+    const cursor = std.mem.findScalar(u8, extra, '$').?;
+    const source = try arena.print("{s}{s}{s}", .{ program, extra[0..cursor], extra[cursor + 1 ..] });
     return service.signatureHelp(testing.allocator, arena, "arena.flux", source, @intCast(program.len + cursor), .{});
 }
 
@@ -314,18 +314,18 @@ test "an import is followed: its declarations, their docs, their members" {
     try testing.expectEqual(@as(usize, 0), a.diagnostics.items.items.len);
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const spawn: u32 = @intCast(std.mem.indexOf(u8, main_source, "spawn").? + 1);
+    const spawn: u32 = @intCast(std.mem.find(u8, main_source, "spawn").? + 1);
     const h = (try a.hover(arena.allocator(), spawn)).?;
     try testing.expectEqualStrings("fn spawn(name: string) Enemy", h.code);
     try testing.expectEqualStrings("Makes an enemy called `name`.", h.doc.?);
     const decl = a.definition(spawn).?;
     try testing.expectEqualStrings("enemies.flux", a.fileName(decl.file));
-    try testing.expectEqual(@as(u32, @intCast(std.mem.indexOf(u8, enemies_source, "spawn(").?)), decl.span.start);
-    const hp = (try a.hover(arena.allocator(), @intCast(std.mem.indexOf(u8, main_source, "hp").?))).?;
+    try testing.expectEqual(@as(u32, @intCast(std.mem.find(u8, enemies_source, "spawn(").?)), decl.span.start);
+    const hp = (try a.hover(arena.allocator(), @intCast(std.mem.find(u8, main_source, "hp").?))).?;
     try testing.expectEqualStrings("var Enemy.hp: int = 3", hp.code);
 
     const typed = "const enemies = @import(\"enemies.flux\");\nfn f() {\n    enemies.\n}\n";
-    const c = try service.complete(testing.allocator, arena.allocator(), "main.flux", typed, @intCast(std.mem.indexOf(u8, typed, "enemies.\n").? + 8), options);
+    const c = try service.complete(testing.allocator, arena.allocator(), "main.flux", typed, @intCast(std.mem.find(u8, typed, "enemies.\n").? + 8), options);
     try testing.expectEqualStrings("Enemy spawn ", try labels(arena.allocator(), c));
 }
 
@@ -353,7 +353,7 @@ test "an import is offered: the modules and the files in its quotes, and a name 
 
     // In the quotes: the modules built in and the other files.
     const quoted = "const x = @import(\"\");\n";
-    const in_quotes = try service.complete(testing.allocator, arena, "res://main.flux", quoted, @intCast(std.mem.indexOf(u8, quoted, "\"\"").? + 1), options);
+    const in_quotes = try service.complete(testing.allocator, arena, "res://main.flux", quoted, @intCast(std.mem.find(u8, quoted, "\"\"").? + 1), options);
     try testing.expect(itemNamed(in_quotes, "math") != null);
     try testing.expect(itemNamed(in_quotes, "res://enemies.flux") != null);
     try testing.expect(itemNamed(in_quotes, "res://main.flux") == null);
@@ -361,7 +361,7 @@ test "an import is offered: the modules and the files in its quotes, and a name 
     // A name the other file declares, its import put in after the comments
     // the file starts with.
     const typed = "// The arena.\nfn f() {\n    Ene\n}\n";
-    const c = try service.complete(testing.allocator, arena, "res://main.flux", typed, @intCast(std.mem.indexOf(u8, typed, "Ene\n").? + 3), options);
+    const c = try service.complete(testing.allocator, arena, "res://main.flux", typed, @intCast(std.mem.find(u8, typed, "Ene\n").? + 3), options);
     const enemy = itemNamed(c, "Enemy").?;
     try testing.expectEqualStrings("enemies.Enemy", enemy.insert.?);
     try testing.expectEqual(@as(u32, 14), enemy.also.?.at);
@@ -370,7 +370,7 @@ test "an import is offered: the modules and the files in its quotes, and a name 
     // Imported already, however its import spells it: under its name, and
     // nothing more.
     const again = "const foes = @import(\"enemies.flux\");\nfn f() {\n    spa\n}\n";
-    const d = try service.complete(testing.allocator, arena, "res://main.flux", again, @intCast(std.mem.indexOf(u8, again, "spa\n").? + 3), options);
+    const d = try service.complete(testing.allocator, arena, "res://main.flux", again, @intCast(std.mem.find(u8, again, "spa\n").? + 3), options);
     const spawn = itemNamed(d, "spawn").?;
     try testing.expectEqualStrings("foes.spawn", spawn.insert.?);
     try testing.expect(spawn.also == null);
@@ -384,7 +384,7 @@ test "a file with mistakes is still analysed, its mistakes kept" {
     try testing.expect(a.isHere(&a.diagnostics.items.items[0]));
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const h = (try a.hover(arena.allocator(), @intCast(std.mem.indexOf(u8, source, "f().x").?))).?;
+    const h = (try a.hover(arena.allocator(), @intCast(std.mem.find(u8, source, "f().x").?))).?;
     try testing.expectEqualStrings("fn f() int", h.code);
 }
 

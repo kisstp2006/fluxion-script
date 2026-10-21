@@ -15,6 +15,7 @@
 //! calls - and where it reads an import no editor has open.
 
 const std = @import("std");
+const fx_meta = @import("../fx_meta.zig");
 const Allocator = std.mem.Allocator;
 const json = @import("fluxion_json");
 
@@ -196,7 +197,7 @@ fn rangeOf(lines: *const Lines, span: diag.Span) Range {
 }
 
 const token_types = blk: {
-    const fields = @typeInfo(service.TokenType).@"enum".fields;
+    const fields = fx_meta.enumFields(@typeInfo(service.TokenType).@"enum");
     var names: [fields.len][]const u8 = undefined;
     for (fields, &names) |f, *n| n.* = if (std.mem.eql(u8, f.name, "enum_member")) "enumMember" else f.name;
     break :blk names;
@@ -272,7 +273,7 @@ fn open(s: *Server, params: json.Value) !void {
     const item = params.get("textDocument");
     const doc_uri = item.get("uri").asString() orelse return;
     if (s.find(doc_uri)) |old| {
-        _ = s.documents.swapRemove(std.mem.indexOfScalar(*Document, s.documents.items, old).?);
+        _ = s.documents.swapRemove(std.mem.findScalar(*Document, s.documents.items, old).?);
         s.free(old);
     }
     const d = try s.gpa.create(Document);
@@ -311,7 +312,7 @@ fn change(s: *Server, params: json.Value) !void {
 fn close(s: *Server, params: json.Value) !void {
     const d = s.documentOf(params) orelse return;
     try s.notify("textDocument/publishDiagnostics", .{ .uri = d.uri, .diagnostics = &nothing });
-    _ = s.documents.swapRemove(std.mem.indexOfScalar(*Document, s.documents.items, d).?);
+    _ = s.documents.swapRemove(std.mem.findScalar(*Document, s.documents.items, d).?);
     s.free(d);
 }
 
@@ -345,8 +346,8 @@ fn setup(context: ?*anyopaque, vm: *Vm) anyerror!void {
 
 fn load(context: ?*anyopaque, gpa: Allocator, from: []const u8, path: []const u8) anyerror!Vm.Loader.Loaded {
     const s: *Server = @ptrCast(@alignCast(context.?));
-    const dir = std.fs.path.dirname(from) orelse ".";
-    const joined = if (std.fs.path.isAbsolute(path)) try gpa.dupe(u8, path) else try std.fs.path.join(gpa, &.{ dir, path });
+    const dir = std.Io.Dir.path.dirname(from) orelse ".";
+    const joined = if (std.Io.Dir.path.isAbsolute(path)) try gpa.dupe(u8, path) else try std.Io.Dir.path.join(gpa, &.{ dir, path });
     errdefer gpa.free(joined);
     for (s.documents.items) |d| if (uri.samePath(d.path, joined)) {
         return .{ .name = joined, .source = try gpa.dupe(u8, d.text) };
@@ -408,9 +409,9 @@ fn hover(s: *Server, arena: Allocator, id: json.Value, d: *Document, params: jso
     const a = d.analysis orelse return s.respond(id, @as(?u8, null));
     const h = (try a.hover(arena, offsetOf(d, params))) orelse return s.respond(id, @as(?u8, null));
     const text = if (h.doc) |doc|
-        try std.fmt.allocPrint(arena, "```flux\n{s}\n```\n\n{s}", .{ h.code, doc })
+        try arena.print("```flux\n{s}\n```\n\n{s}", .{ h.code, doc })
     else
-        try std.fmt.allocPrint(arena, "```flux\n{s}\n```", .{h.code});
+        try arena.print("```flux\n{s}\n```", .{h.code});
     try s.respond(id, .{ .contents = Markup{ .value = text }, .range = rangeOf(&d.lines, h.span) });
 }
 
@@ -479,10 +480,10 @@ fn completion(s: *Server, arena: Allocator, id: json.Value, d: *Document, params
         .kind = completionKind(i.kind),
         .detail = if (i.detail.len > 0) i.detail else null,
         .documentation = if (i.doc) |doc| .{ .value = doc } else null,
-        .sort_text = try std.fmt.allocPrint(arena, "{d}{s}", .{ i.rank, i.label }),
+        .sort_text = try arena.print("{d}{s}", .{ i.rank, i.label }),
         // A whole method is found by its header, `fn input`, whether the
         // word replaced is `inp` or `fn inp`.
-        .filter_text = if (i.insert) |text| text[0 .. std.mem.indexOfScalar(u8, text, '(') orelse text.len] else i.label,
+        .filter_text = if (i.insert) |text| text[0 .. std.mem.findScalar(u8, text, '(') orelse text.len] else i.label,
         .insert_text_format = if (i.caret != null) 2 else 1,
         .text_edit = .{ .range = replace, .new_text = if (i.insert) |text| (if (i.caret) |caret| try snippet(arena, text, caret) else text) else i.label },
         .additional_text_edits = if (i.also) |also| try arena.dupe(CompletionItem.Edit, &.{.{ .range = rangeOf(&d.lines, .{ .start = also.at, .end = also.at }), .new_text = also.text }}) else null,
@@ -601,7 +602,7 @@ fn semanticTokens(s: *Server, arena: Allocator, id: json.Value, d: *Document, pa
             delta_line,
             if (delta_line == 0) pos.character - column else pos.character,
             d.lines.units(t.start, t.start + t.len),
-            @intFromEnum(t.type),
+            @backingInt(t.type),
             @as(u8, @bitCast(t.modifiers)),
         };
         line = pos.line;

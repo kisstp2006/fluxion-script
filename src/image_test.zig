@@ -89,8 +89,8 @@ test "a module that imports another is saved, and loaded with it" {
     defer gpa.free(saved_shapes);
 
     // Neither says anything of how it was written.
-    try testing.expect(std.mem.indexOf(u8, saved_game, "@import") == null);
-    try testing.expect(std.mem.indexOf(u8, saved_shapes, "self.size * self.size") == null);
+    try testing.expect(std.mem.find(u8, saved_game, "@import") == null);
+    try testing.expect(std.mem.find(u8, saved_shapes, "self.size * self.size") == null);
 
     var images: Files = .{ .items = &.{
         .{ .name = "shapes.flux", .bytes = saved_shapes },
@@ -126,7 +126,7 @@ test "an image made for another instruction set, or damaged, is refused and neve
         const vm = try Vm.create(gpa, .{});
         defer vm.destroy();
         try testing.expectError(error.CompileFailed, vm.compile("small.flux", bent));
-        try testing.expect(std.mem.indexOf(u8, vm.diagnostics.items.items[0].message, "another version") != null);
+        try testing.expect(std.mem.find(u8, vm.diagnostics.items.items[0].message, "another version") != null);
     }
 
     // Cut short anywhere, it is damaged; changed anywhere, it loads or says
@@ -169,7 +169,7 @@ test "what an image uses is found by name, and named when it is not there" {
     const without = try Vm.create(gpa, .{});
     defer without.destroy();
     try testing.expectError(error.CompileFailed, without.compile("hello.flux", saved));
-    try testing.expect(std.mem.indexOf(u8, without.diagnostics.items.items[0].message, "`greet`") != null);
+    try testing.expect(std.mem.find(u8, without.diagnostics.items.items[0].message, "`greet`") != null);
 }
 
 test "a module that has run is not saved: an image is what compile left" {
@@ -177,7 +177,7 @@ test "a module that has run is not saved: an image is what compile left" {
     defer vm.destroy();
     const m = try vm.load("ran.flux", "var count = 0; count += 1;");
     try testing.expectError(error.Unsaveable, vm.saveCompiled(m, gpa, .{}));
-    try testing.expect(std.mem.indexOf(u8, vm.diagnostics.items.items[0].message, "has run") != null);
+    try testing.expect(std.mem.find(u8, vm.diagnostics.items.items[0].message, "has run") != null);
 }
 
 test "an image imported by a module compiled from source is refused, with the reason" {
@@ -191,5 +191,5 @@ test "an image imported by a module compiled from source is refused, with the re
     const vm = try Vm.create(gpa, .{ .loader = files.loader() });
     defer vm.destroy();
     try testing.expectError(error.CompileFailed, vm.compile("game.flux", game_source));
-    try testing.expect(std.mem.indexOf(u8, vm.diagnostics.items.items[0].message, "is compiled") != null);
+    try testing.expect(std.mem.find(u8, vm.diagnostics.items.items[0].message, "is compiled") != null);
 }

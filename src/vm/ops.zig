@@ -295,7 +295,7 @@ pub fn contains(vm: *Vm, item: Value, container: Value) Error!bool {
         .map => return container.as(object.Map).table.indexOf(item) != null,
         .string => {
             if (item.tag != .string) return vm.fail("`in` a string needs a string to look for, not {s}", .{types.typeName(item)});
-            return std.mem.indexOf(u8, container.as(object.String).bytes(), item.as(object.String).bytes()) != null;
+            return std.mem.find(u8, container.as(object.String).bytes(), item.as(object.String).bytes()) != null;
         },
         else => return vm.fail("`in` needs a list, a map or a string, not {s}", .{types.typeName(container)}),
     }

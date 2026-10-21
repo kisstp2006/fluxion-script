@@ -185,7 +185,7 @@ fn comments(arena: Allocator, out: *std.ArrayList(Token), source: []const u8, fr
             try out.append(arena, .{ .start = @intCast(start), .len = @intCast(end - start), .type = .comment, .modifiers = .{ .documentation = doc } });
         } else if (source[i] == '/' and source[i + 1] == '*') {
             // To its `*/`, or to the end of the gap when it is never closed.
-            const end = if (std.mem.indexOfPos(u8, source[0..to], i + 2, "*/")) |close| close + 2 else to;
+            const end = if (std.mem.findPos(u8, source[0..to], i + 2, "*/")) |close| close + 2 else to;
             var line_start = i;
             for (i..end) |j| if (source[j] == '\n') {
                 var e = j;

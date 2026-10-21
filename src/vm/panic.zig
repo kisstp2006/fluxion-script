@@ -11,7 +11,7 @@ const Fiber = @import("fiber.zig").Fiber;
 const diag = @import("../diag.zig");
 
 pub fn functionName(gpa: Allocator, p: *const object.Proto) Allocator.Error![]u8 {
-    if (p.class) |c| return std.fmt.allocPrint(gpa, "{s}.{s}", .{ c.name.bytes(), p.name.bytes() });
+    if (p.class) |c| return gpa.print("{s}.{s}", .{ c.name.bytes(), p.name.bytes() });
     return gpa.dupe(u8, p.name.bytes());
 }
 

@@ -22,7 +22,7 @@ const Lexed = struct {
 fn lexAll(source: []const u8) !Lexed {
     var diags: diag.Diagnostics = .init(testing.allocator);
     errdefer diags.deinit();
-    const tokens = try lex.tokenize(testing.allocator, source, @enumFromInt(0), &diags);
+    const tokens = try lex.tokenize(testing.allocator, source, @fromBackingInt(0), &diags);
     defer testing.allocator.free(tokens);
     const kinds = try testing.allocator.alloc(Kind, tokens.len);
     errdefer testing.allocator.free(kinds);

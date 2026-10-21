@@ -58,7 +58,7 @@ fn checkParams(f: *Func, node: *const ast.Fn, sig: *const types.Signature, requi
         if (p.is_self or !concrete(sp.type) or (p.default == null) != required) continue;
         f.span = p.name.span;
         const check = try c.pool.check(&c.vm.checks, c.vm.gpa, sp.type);
-        if (check != .any) try f.abx(.check_param, @intCast(i), @intCast(@intFromEnum(check)));
+        if (check != .any) try f.abx(.check_param, @intCast(i), @intCast(@backingInt(check)));
     }
 }
 
@@ -190,12 +190,12 @@ pub fn defaults(c: *Compiler, s: decl.StructDecl) Error!void {
             const r = try f.alloc();
             if (c.pool.listOf(field.type)) |elem| {
                 try f.abc(.newlist, r, 0, 0);
-                try f.emitWord(@intFromEnum(try c.pool.check(&c.vm.checks, c.vm.gpa, elem)));
+                try f.emitWord(@backingInt(try c.pool.check(&c.vm.checks, c.vm.gpa, elem)));
             } else {
                 const kv = c.pool.mapOf(field.type).?;
                 const k = try c.pool.check(&c.vm.checks, c.vm.gpa, kv.key);
                 const v = try c.pool.check(&c.vm.checks, c.vm.gpa, kv.value);
-                try f.abc(.newmap, r, @truncate(@intFromEnum(k)), @truncate(@intFromEnum(v)));
+                try f.abc(.newmap, r, @truncate(@backingInt(k)), @truncate(@backingInt(v)));
             }
             try f.abc(.setfield, self, @intCast(field.slot), r);
             any = true;

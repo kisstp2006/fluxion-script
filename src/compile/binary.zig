@@ -35,7 +35,7 @@ pub fn coerce(f: *Func, op: Operand, to: Type, span: diag.Span, what: []const u8
     if (from == .any) {
         const out = try owned(f, op);
         const check = try pool.check(&c.vm.checks, c.vm.gpa, to);
-        if (check != .any) try f.abx(.check, out.reg, @intCast(@intFromEnum(check)));
+        if (check != .any) try f.abx(.check, out.reg, @intCast(@backingInt(check)));
         return .{ .reg = out.reg, .type = to, .temp = out.temp };
     }
     if (to == .float and from == .int) {

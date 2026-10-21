@@ -76,7 +76,7 @@ fn hex(vm: *Vm, args: []Value) Error!Value {
     const parts: usize = if (alpha) 4 else 3;
     for (c[0..parts], 0..) |x, i| {
         const byte: u8 = @intFromFloat(@round(std.math.clamp(x, 0, 1) * 255));
-        _ = std.fmt.bufPrint(buffer[1 + 2 * i ..][0..2], "{x:0>2}", .{byte}) catch unreachable;
+        _ = std.mem.print(buffer[1 + 2 * i ..][0..2], "{x:0>2}", .{byte}) catch unreachable;
     }
     return vm.string(buffer[0 .. 1 + 2 * parts]);
 }

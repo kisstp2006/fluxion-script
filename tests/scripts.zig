@@ -32,7 +32,7 @@ fn expectations(gpa: std.mem.Allocator, source: []const u8) !Expect {
     var lines = std.mem.splitScalar(u8, source, '\n');
     while (lines.next()) |raw| {
         const line = std.mem.trim(u8, raw, " \t\r");
-        const at = std.mem.indexOf(u8, line, "// ") orelse continue;
+        const at = std.mem.find(u8, line, "// ") orelse continue;
         const comment = line[at + 3 ..];
         if (std.mem.startsWith(u8, comment, "out: ")) {
             try e.out.appendSlice(gpa, comment[5..]);
@@ -83,7 +83,7 @@ fn loadSaved(gpa: std.mem.Allocator, vm: *flux.Vm, source: []const u8, name: []c
         return err;
     };
     defer gpa.free(bytes);
-    try std.testing.expect(std.mem.indexOf(u8, bytes, "// out:") == null);
+    try std.testing.expect(std.mem.find(u8, bytes, "// out:") == null);
     return vm.compile(name, bytes) catch |err| {
         try report.print("\n{s}: cannot be loaded compiled ({s})\n", .{ name, @errorName(err) });
         try vm.writeDiagnostics(report, .{});
@@ -148,7 +148,7 @@ fn checkOnce(gpa: std.mem.Allocator, source: []const u8, name: []const u8, stres
         if (vm.takePanic()) |p| {
             var panic = p;
             defer panic.deinit(gpa);
-            if (want.panic == null or std.mem.indexOf(u8, panic.message, want.panic.?) == null) {
+            if (want.panic == null or std.mem.find(u8, panic.message, want.panic.?) == null) {
                 ok = false;
                 try report.print("\n{s}: stopped with a panic\n", .{name});
                 try flux.renderPanic(report, vm, &panic, .{});
@@ -182,7 +182,7 @@ fn checkOnce(gpa: std.mem.Allocator, source: []const u8, name: []const u8, stres
 
 fn matches(want: []const []const u8, got: []const []const u8) bool {
     if (want.len != got.len) return false;
-    for (want, got) |w, g| if (std.mem.indexOf(u8, g, w) == null) return false;
+    for (want, got) |w, g| if (std.mem.find(u8, g, w) == null) return false;
     return true;
 }
 

@@ -22,7 +22,7 @@ const Result = struct {
 fn run(source: []const u8) !Result {
     var r: Result = .{ .arena = .init(testing.allocator), .diags = .init(testing.allocator), .out = .init(testing.allocator) };
     errdefer r.deinit();
-    const m = try parse.parse(r.arena.allocator(), testing.allocator, source, @enumFromInt(0), &r.diags);
+    const m = try parse.parse(r.arena.allocator(), testing.allocator, source, @fromBackingInt(0), &r.diags);
     try dump.module(&r.out.writer, m);
     return r;
 }
@@ -164,7 +164,7 @@ test "doc comments are kept on declarations" {
     defer arena.deinit();
     var diags: diag.Diagnostics = .init(testing.allocator);
     defer diags.deinit();
-    const m = try parse.parse(arena.allocator(), testing.allocator, "var a = 1;\n/// How fast.\n/// In pixels.\n@export var speed = 3.0;", @enumFromInt(0), &diags);
+    const m = try parse.parse(arena.allocator(), testing.allocator, "var a = 1;\n/// How fast.\n/// In pixels.\n@export var speed = 3.0;", @fromBackingInt(0), &diags);
     try testing.expectEqualStrings("How fast.\nIn pixels.", m.stmts[1].kind.@"var".doc.?);
     try testing.expect(m.stmts[0].kind.@"var".doc == null);
 }

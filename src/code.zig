@@ -91,7 +91,7 @@ fn analyze(context: ?*anyopaque, gpa: Allocator, arena: Allocator, path: []const
     for (a.diagnostics.items.items) |*d| {
         if (!a.isHere(d)) continue;
         const at = d.primary() orelse continue;
-        const message = if (d.help) |h| try std.fmt.allocPrint(arena, "{s} - {s}", .{ d.message, h }) else d.message;
+        const message = if (d.help) |h| try arena.print("{s} - {s}", .{ d.message, h }) else d.message;
         try problems.append(arena, .{
             .start = at.span.start,
             .end = at.span.end,
@@ -145,7 +145,7 @@ fn complete(context: ?*anyopaque, gpa: Allocator, arena: Allocator, path: []cons
             .detail = item.detail,
             .doc = item.doc,
             .rank = item.rank,
-            .call = if (!callable or item.insert != null) .none else if (std.mem.indexOf(u8, item.detail, "()") != null) .empty else .arguments,
+            .call = if (!callable or item.insert != null) .none else if (std.mem.find(u8, item.detail, "()") != null) .empty else .arguments,
             .insert = item.insert,
             .caret = item.caret,
             .also = if (item.also) |also| .{ .at = also.at, .text = also.text } else null,
@@ -273,10 +273,10 @@ test "go to definition selects the name where it is declared" {
     var flux_lang: Flux = .{};
     var ed: code.Document = try .init(testing.allocator, "t.flux", text, flux_lang.language(), metrics);
     defer ed.deinit();
-    ed.goToDefinition(@intCast(std.mem.indexOf(u8, text, "Ball{}").? + 2));
+    ed.goToDefinition(@intCast(std.mem.find(u8, text, "Ball{}").? + 2));
     try testing.expectEqualStrings("Ball", ed.buffer.selectedText());
     try testing.expectEqual(@as(u32, 0), ed.buffer.lineOf(ed.buffer.cursor));
-    ed.goToDefinition(@intCast(std.mem.indexOf(u8, text, "b.x").? + 2));
+    ed.goToDefinition(@intCast(std.mem.find(u8, text, "b.x").? + 2));
     try testing.expectEqualStrings("x", ed.buffer.selectedText());
     try testing.expectEqual(@as(u32, 1), ed.buffer.lineOf(ed.buffer.cursor));
 }
@@ -285,11 +285,11 @@ test "a function is completed with its parentheses, and its signature shown" {
     var flux_lang: Flux = .{};
     var ed: code.Document = try .init(testing.allocator, "t.flux", "fn heal(amount: int) {}\nfn f() {\n    \n}\n", flux_lang.language(), metrics);
     defer ed.deinit();
-    ed.buffer.moveTo(@intCast(std.mem.indexOf(u8, ed.buffer.text.items, "    \n").? + 4), false);
+    ed.buffer.moveTo(@intCast(std.mem.find(u8, ed.buffer.text.items, "    \n").? + 4), false);
     for ("hea") |c| try ed.typeChar(c);
     try testing.expectEqualStrings("heal", ed.selectedItem().?.label);
     try ed.accept(ed.completion.selected);
-    try testing.expect(std.mem.indexOf(u8, ed.buffer.text.items, "    heal()\n") != null);
+    try testing.expect(std.mem.find(u8, ed.buffer.text.items, "    heal()\n") != null);
     try testing.expectEqual(@as(u8, ')'), ed.buffer.text.items[ed.buffer.cursor]);
     try testing.expectEqualStrings("heal(amount: int)", ed.signature.?.label);
 }
@@ -299,12 +299,12 @@ test "what the pointer rests on is shown, after a moment" {
     var ed: code.Document = try .init(testing.allocator, "t.flux", "/// Rolls it.\nfn roll() {}\nfn f() { roll(); }\n", flux_lang.language(), metrics);
     defer ed.deinit();
     ed.refresh();
-    const at: u32 = @intCast(std.mem.lastIndexOf(u8, ed.buffer.text.items, "roll").? + 1);
+    const at: u32 = @intCast(std.mem.findLast(u8, ed.buffer.text.items, "roll").? + 1);
     ed.rest(at);
     ed.now = 1;
     ed.rest(at);
     const shown = ed.hover.shown orelse return error.TestExpectedEqual;
-    try testing.expect(std.mem.indexOf(u8, shown.code, "roll") != null);
+    try testing.expect(std.mem.find(u8, shown.code, "roll") != null);
     try testing.expectEqualStrings("Rolls it.", std.mem.trim(u8, shown.doc.?, " \n"));
 }
 
@@ -320,13 +320,13 @@ test "a quote opened for a call the host knows the strings of offers them, and a
     var flux_lang: Flux = .{ .options = .{ .strings = .{ .values = actionNames } } };
     var ed: code.Document = try .init(testing.allocator, "t.flux", "fn f(app: any) {\n    if (app.actionDown(\n}\n", flux_lang.language(), metrics);
     defer ed.deinit();
-    ed.buffer.moveTo(@intCast(std.mem.indexOf(u8, ed.buffer.text.items, "(\n}").? + 1), false);
+    ed.buffer.moveTo(@intCast(std.mem.find(u8, ed.buffer.text.items, "(\n}").? + 1), false);
     try ed.typeChar('"');
     try testing.expect(ed.completion.open);
     for ("cr") |c| try ed.typeChar(c);
     try testing.expectEqualStrings("crouch", ed.selectedItem().?.label);
     try ed.accept(ed.completion.selected);
-    try testing.expect(std.mem.indexOf(u8, ed.buffer.text.items, "app.actionDown(\"crouch\"") != null);
+    try testing.expect(std.mem.find(u8, ed.buffer.text.items, "app.actionDown(\"crouch\"") != null);
 }
 
 test "a colour's name is offered in color's quotes with its swatch, and Flux's colours have swatches of their own" {

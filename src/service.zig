@@ -12,6 +12,7 @@
 //! with these.
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const Allocator = std.mem.Allocator;
 
 const Vm = @import("vm/Vm.zig");
@@ -105,14 +106,14 @@ pub const Kind = enum {
     annotation,
 
     pub fn of(k: Recorder.Kind) Kind {
-        return @enumFromInt(@intFromEnum(k));
+        return @fromBackingInt(@backingInt(k));
     }
 };
 
 comptime {
     // `Kind.of` counts on the recorder's kinds coming first, in its order.
-    for (@typeInfo(Recorder.Kind).@"enum".fields) |f| {
-        if (@intFromEnum(@field(Kind, f.name)) != f.value) @compileError("service.Kind must start with Recorder.Kind: " ++ f.name);
+    for (fx_meta.enumFields(@typeInfo(Recorder.Kind).@"enum")) |f| {
+        if (@backingInt(@field(Kind, f.name)) != f.value) @compileError("service.Kind must start with Recorder.Kind: " ++ f.name);
     }
 }
 

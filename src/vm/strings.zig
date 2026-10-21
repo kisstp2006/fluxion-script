@@ -44,7 +44,7 @@ const BytesContext = struct {
 };
 
 pub const Interned = struct {
-    set: std.ArrayHashMapUnmanaged(*String, void, Context, false) = .empty,
+    set: std.array_hash_map.Custom(*String, void, Context, false) = .empty,
 
     pub fn deinit(t: *Interned, gpa: Allocator) void {
         t.set.deinit(gpa);

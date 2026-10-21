@@ -243,7 +243,7 @@ fn resolveStruct(c: *Compiler, s: StructDecl) Error!void {
         const lit = if (k.value) |v| literal(c, v) else null;
         const t: Type = if (k.type) |te| try resolve_mod.typeExpr(c, te) else if (lit) |l| l.type else .unknown;
         if (lit == null) _ = try c.err(k.name.span, "a struct constant is a literal: a number, a string or a bool", .{});
-        const what = try std.fmt.allocPrint(c.arena, "`{s}.{s}`", .{ node.name.text, k.name.text });
+        const what = try c.arena.print("`{s}.{s}`", .{ node.name.text, k.name.text });
         const value = if (lit != null) try literalDefault(c, what, t, lit, k.value.?) else null;
         try info.consts.put(c.pool.allocator(), k.name.text, .{ .name = k.name.text, .type = t, .value = value, .span = k.name.span });
     }
@@ -284,7 +284,7 @@ fn resolveStruct(c: *Compiler, s: StructDecl) Error!void {
                     }
                 }
                 if (af.value) |v| {
-                    const what = try std.fmt.allocPrint(c.arena, "field `{s}`", .{f.name});
+                    const what = try c.arena.print("field `{s}`", .{f.name});
                     if (try literalDefault(c, what, f.type, literal(c, v), v)) |value| out.default = value;
                 }
                 out.computed = if (af.value) |v| literal(c, v) == null and v.kind != .null else c.pool.listOf(f.type) != null or c.pool.mapOf(f.type) != null;
@@ -300,7 +300,7 @@ fn resolveStruct(c: *Compiler, s: StructDecl) Error!void {
         try class.slots.put(vm.gpa, out.name, f.slot);
     }
     class.fields = fields;
-    if (std.mem.indexOfScalar(*object.Class, vm.classes.items, class) == null) try vm.classes.append(vm.gpa, class);
+    if (std.mem.findScalar(*object.Class, vm.classes.items, class) == null) try vm.classes.append(vm.gpa, class);
 }
 
 /// A default written as a literal, as its field keeps it: an int where a

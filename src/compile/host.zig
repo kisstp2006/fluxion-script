@@ -328,7 +328,7 @@ pub fn signature(vm: *Vm, arena: Allocator, found: Method) Allocator.Error!*type
         const has_default = i >= first_default;
         const is_type = p.type.kind == .type;
         try shown.append(arena, .{
-            .name = if (name.len > 0) name else try std.fmt.allocPrint(arena, "arg{d}", .{shown.items.len + 1}),
+            .name = if (name.len > 0) name else try arena.print("arg{d}", .{shown.items.len + 1}),
             .type = if (is_type) .any else if (p.type.is(Value)) try taken(vm, m, name) else try takenType(vm, p.type),
             .has_default = has_default,
             .default_text = if (has_default) try defaultText(arena, defaults[i - first_default]) else null,
@@ -362,16 +362,16 @@ fn defaultText(arena: Allocator, d: reflect.attr.Defaults.Default) Allocator.Err
     const t = d.type;
     switch (t.kind) {
         .bool => return if (v.toBool() orelse false) "true" else "false",
-        .int => return std.fmt.allocPrint(arena, "{d}", .{v.toInt(i64) orelse 0}),
+        .int => return arena.print("{d}", .{v.toInt(i64) orelse 0}),
         .float => {
             const x = v.toFloat(f64) orelse 0;
-            if (x == @trunc(x) and @abs(x) < 1e15) return std.fmt.allocPrint(arena, "{d}.0", .{x});
-            return std.fmt.allocPrint(arena, "{d}", .{x});
+            if (x == @trunc(x) and @abs(x) < 1e15) return arena.print("{d}.0", .{x});
+            return arena.print("{d}", .{x});
         },
         .@"enum" => if (v.wideInt()) |n| if (t.memberOf(@bitCast(@as(i64, @truncate(n))))) |member_| {
-            return std.fmt.allocPrint(arena, ".{s}", .{member_.name.slice()});
+            return arena.print(".{s}", .{member_.name.slice()});
         },
-        else => if (t.isString()) if (v.toString()) |s| return std.fmt.allocPrint(arena, "\"{s}\"", .{s}),
+        else => if (t.isString()) if (v.toString()) |s| return arena.print("\"{s}\"", .{s}),
     }
     return "...";
 }
@@ -436,7 +436,7 @@ fn attributeDoc(attributes: anytype) ?[]const u8 {
 /// What the host's list says of `owner.name`.
 pub fn listed(vm: *const Vm, owner: *const reflect.Type, name: []const u8) ?[]const u8 {
     var key: [256]u8 = undefined;
-    const wanted = std.fmt.bufPrint(&key, "{s}.{s}", .{ nameOf(owner), name }) catch return null;
+    const wanted = std.mem.print(&key, "{s}.{s}", .{ nameOf(owner), name }) catch return null;
     return typeDoc(vm, wanted);
 }
 

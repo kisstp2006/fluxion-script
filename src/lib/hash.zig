@@ -41,6 +41,6 @@ fn hmacSha256(vm: *Vm, args: []Value) Error!Value {
 
 fn hex(vm: *Vm, digest: []const u8) Error!Value {
     var text: [128]u8 = undefined;
-    const written = std.fmt.bufPrint(&text, "{x}", .{digest}) catch unreachable;
+    const written = std.mem.print(&text, "{x}", .{digest}) catch unreachable;
     return vm.string(written);
 }

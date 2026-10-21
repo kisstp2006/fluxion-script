@@ -4,6 +4,7 @@
 //! scripts, calling into them and giving them functions of its own.
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const Allocator = std.mem.Allocator;
 
 const diag = @import("diag.zig");
@@ -802,7 +803,7 @@ pub fn defineModule(vm: *Vm, name: []const u8, comptime members: anytype) Alloca
     const m = try make.module(vm, try vm.intern(name));
     m.state = .ready;
     m.ran = true;
-    inline for (@typeInfo(@TypeOf(members)).@"struct".fields) |field| {
+    inline for (fx_meta.structFields(@typeInfo(@TypeOf(members)).@"struct")) |field| {
         const x = @field(members, field.name);
         if (@typeInfo(@TypeOf(x)) == .@"fn") {
             const n = bind.arity(x);
@@ -887,8 +888,8 @@ pub const FileLoader = struct {
 
     fn load_file(context: ?*anyopaque, gpa: Allocator, from: []const u8, path: []const u8) anyerror!Vm.Loader.Loaded {
         const self: *FileLoader = @ptrCast(@alignCast(context.?));
-        const dir = std.fs.path.dirname(from) orelse ".";
-        const joined = if (std.fs.path.isAbsolute(path)) try gpa.dupe(u8, path) else try std.fs.path.join(gpa, &.{ dir, path });
+        const dir = std.Io.Dir.path.dirname(from) orelse ".";
+        const joined = if (std.Io.Dir.path.isAbsolute(path)) try gpa.dupe(u8, path) else try std.Io.Dir.path.join(gpa, &.{ dir, path });
         errdefer gpa.free(joined);
         const source = try std.Io.Dir.cwd().readFileAlloc(self.io, joined, gpa, .limited(16 << 20));
         return .{ .name = joined, .source = source };

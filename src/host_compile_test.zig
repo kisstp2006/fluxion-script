@@ -616,7 +616,7 @@ fn expectRuns(vm: *Vm, m: *@import("vm/object.zig").Module, deck: *Deck, table: 
     const err = try vm.callName(m, "caught", &.{});
     try testing.expectEqualStrings("Unreadable", err.as(@import("vm/object.zig").String).bytes());
     try testing.expectError(error.Panic, vm.callName(m, "stopped", &.{}));
-    try testing.expect(std.mem.indexOf(u8, vm.panic.?.message, "`load` failed: error.NotFound") != null);
+    try testing.expect(std.mem.find(u8, vm.panic.?.message, "`load` failed: error.NotFound") != null);
     vm.clearPanic();
 }
 
@@ -649,8 +649,8 @@ test "and saved compiled, loaded in a VM set up the same way: the host's enums, 
 }
 
 fn completions(arena: std.mem.Allocator, source: []const u8) ![]const @import("service/complete.zig").Item {
-    const cursor = std.mem.indexOfScalar(u8, source, '$').?;
-    const text = try std.fmt.allocPrint(arena, "{s}{s}", .{ source[0..cursor], source[cursor + 1 ..] });
+    const cursor = std.mem.findScalar(u8, source, '$').?;
+    const text = try arena.print("{s}{s}", .{ source[0..cursor], source[cursor + 1 ..] });
     return (try service.complete(testing.allocator, arena, "deck.flux", text, @intCast(cursor), options)).items;
 }
 
@@ -723,8 +723,8 @@ test "an editor is offered a host's members, and shown its methods' signatures a
     try testing.expect(itemNamed(try completions(a, "struct P {\n    @ra$\n    var x = 1;\n}\n"), "range") != null);
 
     const source = "fn f() {\n    deck.play(\"a\", $\n}\n";
-    const cursor = std.mem.indexOfScalar(u8, source, '$').?;
-    const text = try std.fmt.allocPrint(a, "{s}{s}", .{ source[0..cursor], source[cursor + 1 ..] });
+    const cursor = std.mem.findScalar(u8, source, '$').?;
+    const text = try a.print("{s}{s}", .{ source[0..cursor], source[cursor + 1 ..] });
     const sig = (try service.signatureHelp(testing.allocator, a, "deck.flux", text, @intCast(cursor), options)).?;
     try testing.expectEqualStrings("Deck.play(name: string = \"\", speed: float = 1.0, from_end: bool = false)", sig.label);
     try testing.expectEqual(@as(u32, 1), sig.active);
@@ -733,9 +733,9 @@ test "an editor is offered a host's members, and shown its methods' signatures a
     const program = "fn f() {\n    deck.play(\"a\");\n    print(deck.speed);\n}\n";
     const analysis = try Analysis.init(testing.allocator, "deck.flux", program, options);
     defer analysis.deinit();
-    const on_play = (try analysis.hover(a, @intCast(std.mem.indexOf(u8, program, "play").? + 1))).?;
+    const on_play = (try analysis.hover(a, @intCast(std.mem.find(u8, program, "play").? + 1))).?;
     try testing.expectEqualStrings("fn Deck.play(name: string = \"\", speed: float = 1.0, from_end: bool = false)", on_play.code);
-    const on_speed = (try analysis.hover(a, @intCast(std.mem.indexOf(u8, program, "speed").? + 1))).?;
+    const on_speed = (try analysis.hover(a, @intCast(std.mem.find(u8, program, "speed").? + 1))).?;
     try testing.expectEqualStrings("Deck.speed: float", on_speed.code);
     try testing.expectEqualStrings("How fast it plays", on_speed.doc.?);
 }

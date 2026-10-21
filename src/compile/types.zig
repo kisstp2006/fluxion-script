@@ -99,8 +99,8 @@ pub const Struct = struct {
     span: diag.Span,
     parent: ?*Struct = null,
     fields: std.ArrayList(Field) = .empty,
-    methods: std.StringArrayHashMapUnmanaged(Method) = .empty,
-    consts: std.StringArrayHashMapUnmanaged(Constant) = .empty,
+    methods: std.array_hash_map.String(Method) = .empty,
+    consts: std.array_hash_map.String(Constant) = .empty,
     class: *object.Class,
     self_type: Type = .unknown,
     resolved: bool = false,
@@ -136,7 +136,7 @@ pub const Enum = struct {
     members: []const []const u8,
     /// Where each member is named.
     spans: []const diag.Span = &.{},
-    methods: std.StringArrayHashMapUnmanaged(Method) = .empty,
+    methods: std.array_hash_map.String(Method) = .empty,
     type_obj: *object.EnumType,
     self_type: Type = .unknown,
 
@@ -168,12 +168,12 @@ pub const Global = struct {
 
 pub const Module = struct {
     name: []const u8,
-    exports: std.StringArrayHashMapUnmanaged(Export) = .empty,
+    exports: std.array_hash_map.String(Export) = .empty,
     object: *object.Module,
     /// Every declaration, those starting with `_` too.
-    globals: std.StringArrayHashMapUnmanaged(Global) = .empty,
+    globals: std.array_hash_map.String(Global) = .empty,
     /// Each method's shape, under `Struct.method`.
-    members: std.StringArrayHashMapUnmanaged([]const u8) = .empty,
+    members: std.array_hash_map.String([]const u8) = .empty,
 };
 
 pub const Info = union(enum) {
@@ -210,7 +210,7 @@ pub const Pool = struct {
     }
 
     pub fn info(p: *const Pool, t: Type) ?Info {
-        const n = @intFromEnum(t);
+        const n = @backingInt(t);
         if (n < Type.first_pool) return null;
         return p.infos.items[n - Type.first_pool];
     }
@@ -238,10 +238,10 @@ pub const Pool = struct {
 
     pub fn intern(p: *Pool, i: Info) Allocator.Error!Type {
         for (p.infos.items, 0..) |existing, n| {
-            if (sameInfo(existing, i)) return @enumFromInt(Type.first_pool + n);
+            if (sameInfo(existing, i)) return @fromBackingInt(@intCast(Type.first_pool + n));
         }
         try p.infos.append(p.gpa, i);
-        return @enumFromInt(Type.first_pool + p.infos.items.len - 1);
+        return @fromBackingInt(@intCast(Type.first_pool + p.infos.items.len - 1));
     }
 
     pub fn list(p: *Pool, elem: Type) Allocator.Error!Type {

@@ -145,10 +145,10 @@ test "a host's task is typed: awaited it is what the host says it ends with, els
     var got: std.ArrayList([]const u8) = .empty;
     for (analysis.diagnostics.items.items) |d| try got.append(a, d.message);
     try testing.expectEqual(@as(usize, 3), got.items.len);
-    try testing.expect(std.mem.indexOf(u8, got.items[0], "!Answer") != null);
-    try testing.expect(std.mem.indexOf(u8, got.items[1], "task") != null);
-    try testing.expect(std.mem.indexOf(u8, got.items[2], "string") != null);
+    try testing.expect(std.mem.find(u8, got.items[0], "!Answer") != null);
+    try testing.expect(std.mem.find(u8, got.items[1], "task") != null);
+    try testing.expect(std.mem.find(u8, got.items[2], "string") != null);
 
-    const on_get = (try analysis.hover(a, @intCast(std.mem.indexOf(u8, program, "get").? + 1))).?;
+    const on_get = (try analysis.hover(a, @intCast(std.mem.find(u8, program, "get").? + 1))).?;
     try testing.expectEqualStrings("fn Web.get(url: string) !Answer", on_get.code);
 }

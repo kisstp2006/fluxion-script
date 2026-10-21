@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Zig-0.16-F7A41D?logo=zig&logoColor=white" alt="Zig 0.16">
+  <img src="https://img.shields.io/badge/Zig-0.17-F7A41D?logo=zig&logoColor=white" alt="Zig 0.17">
   <img src="https://img.shields.io/badge/licence-BSD--2--Clause-blue" alt="Licence: BSD-2-Clause">
   <img src="https://img.shields.io/badge/embed-Zig%20%7C%20C-5c6bc0" alt="Embeds in Zig or C">
   <img src="https://img.shields.io/badge/tests-also%20under%20a%20collector%20that%20never%20rests-2ea44f" alt="Tests run normally and with the collector running on every allocation">

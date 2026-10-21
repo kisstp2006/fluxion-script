@@ -15,7 +15,7 @@ pub const Output = struct {
 const tick = 0.25;
 
 pub fn run(vm: *flux.Vm, module: *flux.object.Module, host: *flux.os.Host, io: std.Io, o: Output) !u8 {
-    var seen: std.StringArrayHashMapUnmanaged(i96) = .empty;
+    var seen: std.array_hash_map.String(i96) = .empty;
     defer seen.deinit(vm.gpa);
     try note(vm, io, &seen);
     try o.err.print("watching {d} file{s}; save one to reload it, ctrl+c to stop\n", .{ seen.count(), if (seen.count() == 1) "" else "s" });
@@ -43,7 +43,7 @@ pub fn run(vm: *flux.Vm, module: *flux.object.Module, host: *flux.os.Host, io: s
 }
 
 /// Every script file loaded so far, with when it was last changed.
-fn note(vm: *flux.Vm, io: std.Io, seen: *std.StringArrayHashMapUnmanaged(i96)) !void {
+fn note(vm: *flux.Vm, io: std.Io, seen: *std.array_hash_map.String(i96)) !void {
     var it = vm.modules.iterator();
     while (it.next()) |e| {
         const gop = try seen.getOrPut(vm.gpa, e.key_ptr.*);
@@ -56,7 +56,7 @@ fn changedAt(io: std.Io, path: []const u8) ?i96 {
     return stat.mtime.nanoseconds;
 }
 
-fn reloadSaved(vm: *flux.Vm, io: std.Io, seen: *std.StringArrayHashMapUnmanaged(i96), host: *flux.os.Host, o: Output) !void {
+fn reloadSaved(vm: *flux.Vm, io: std.Io, seen: *std.array_hash_map.String(i96), host: *flux.os.Host, o: Output) !void {
     for (seen.keys(), seen.values()) |path, *when| {
         const now = changedAt(io, path) orelse continue;
         if (now == when.*) continue;

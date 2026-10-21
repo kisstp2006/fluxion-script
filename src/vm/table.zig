@@ -53,7 +53,7 @@ pub const Table = struct {
             .float => mix(key.raw),
             .vec2, .vec3 => mix(key.raw ^ (@as(u64, key.extra) << 32 | key.extra)),
             .enum_value => mix(key.raw +% key.extra),
-            else => mix(key.raw ^ @intFromEnum(key.tag)),
+            else => mix(key.raw ^ @backingInt(key.tag)),
         };
     }
 

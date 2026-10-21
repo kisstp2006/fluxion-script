@@ -4,6 +4,7 @@
 //! is indexed directly, anything else is walked.
 
 const std = @import("std");
+const text = @import("fluxion_text");
 
 const Vm = @import("../vm/Vm.zig");
 const Value = @import("../vm/value.zig").Value;
@@ -84,7 +85,7 @@ fn isEmpty(_: *Vm, args: []Value) Error!Value {
 }
 
 fn contains(vm: *Vm, args: []Value) Error!Value {
-    return .boolean(std.mem.indexOf(u8, self(args).bytes(), try native.bytes(vm, args, 1)) != null);
+    return .boolean(std.mem.find(u8, self(args).bytes(), try native.bytes(vm, args, 1)) != null);
 }
 
 fn startsWith(vm: *Vm, args: []Value) Error!Value {
@@ -97,7 +98,7 @@ fn endsWith(vm: *Vm, args: []Value) Error!Value {
 
 fn find(vm: *Vm, args: []Value) Error!Value {
     const s = self(args);
-    const at = std.mem.indexOf(u8, s.bytes(), try native.bytes(vm, args, 1)) orelse return .null;
+    const at = std.mem.find(u8, s.bytes(), try native.bytes(vm, args, 1)) orelse return .null;
     return .int(@intCast(charIndex(s, at)));
 }
 
@@ -244,7 +245,7 @@ fn code(vm: *Vm, args: []Value) Error!Value {
     if (index < 0 or index >= s.chars) return vm.fail("index {d} is out of bounds for a string of length {d}", .{ index, s.chars });
     const start = byteOffset(s, @intCast(index));
     const len = std.unicode.utf8ByteSequenceLength(s.bytes()[start]) catch 1;
-    const cp = std.unicode.utf8Decode(s.bytes()[start..@min(s.len, start + len)]) catch s.bytes()[start];
+    const cp = if (text.utf8.decode(s.bytes()[start..@min(s.len, start + len)])) |decoded| decoded.codepoint else |_| s.bytes()[start];
     return .int(cp);
 }
 

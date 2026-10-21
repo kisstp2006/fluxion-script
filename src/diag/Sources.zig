@@ -43,11 +43,11 @@ pub fn add(self: *Sources, file_name: []const u8, source: []const u8) Allocator.
     const owned_text = try self.gpa.dupe(u8, source);
     errdefer self.gpa.free(owned_text);
     try self.files.append(self.gpa, .{ .name = owned_name, .text = owned_text });
-    return @enumFromInt(self.files.items.len - 1);
+    return @fromBackingInt(@intCast(self.files.items.len - 1));
 }
 
 pub fn get(self: *const Sources, id: FileId) ?*const File {
-    const i = @intFromEnum(id);
+    const i = @backingInt(id);
     if (id == .none or i >= self.files.items.len) return null;
     return &self.files.items[i];
 }
@@ -57,7 +57,7 @@ pub fn name(self: *const Sources, id: FileId) []const u8 {
 }
 
 fn lines(self: *Sources, id: FileId) []const u32 {
-    const f = &self.files.items[@intFromEnum(id)];
+    const f = &self.files.items[@backingInt(id)];
     if (f.line_starts.items.len == 0) {
         f.line_starts.append(self.gpa, 0) catch return &.{};
         for (f.text, 0..) |c, i| {

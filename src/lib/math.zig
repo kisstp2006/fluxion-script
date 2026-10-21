@@ -3,6 +3,7 @@
 //! `const math = @import("math");`
 
 const std = @import("std");
+const fx_meta = @import("../fx_meta.zig");
 
 const Vm = @import("../vm/Vm.zig");
 const Value = @import("../vm/value.zig").Value;
@@ -23,8 +24,8 @@ pub fn install(vm: *Vm) std.mem.Allocator.Error!void {
     try native.member(vm, m, "epsilon", .float(std.math.floatEps(f64)));
     try native.member(vm, m, "max_int", .int(std.math.maxInt(i64)));
     try native.member(vm, m, "min_int", .int(std.math.minInt(i64)));
-    inline for (@typeInfo(UnaryOp).@"enum".fields) |field| {
-        try native.function(vm, m, field.name, Unary(@enumFromInt(field.value)).call, 1, 1);
+    inline for (fx_meta.enumFields(@typeInfo(UnaryOp).@"enum")) |field| {
+        try native.function(vm, m, field.name, Unary(@fromBackingInt(field.value)).call, 1, 1);
     }
     const functions = .{
         .{ "sqrt", sqrt, 1, 1 },                        .{ "pow", pow, 2, 2 },

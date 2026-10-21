@@ -65,7 +65,7 @@ pub const Top = struct {
         if (self.imports.len > 0) return at;
         var line: u32 = 0;
         while (line < source.len) {
-            const end: u32 = if (std.mem.indexOfScalarPos(u8, source, line, '\n')) |n| @intCast(n + 1) else @intCast(source.len);
+            const end: u32 = if (std.mem.findScalarPos(u8, source, line, '\n')) |n| @intCast(n + 1) else @intCast(source.len);
             const text = std.mem.trim(u8, source[line..end], " \t\r\n");
             if (text.len > 0 and !std.mem.startsWith(u8, text, "//")) break;
             line = end;
@@ -116,7 +116,7 @@ pub fn top(gpa: Allocator, arena: Allocator, source: []const u8) Allocator.Error
             std.mem.eql(u8, source[tokens[k + 3].start..tokens[k + 3].end], "@import") and tokens[k + 4].kind == .l_paren and tokens[k + 5].kind == .string)
         {
             const s = tokens[k + 5];
-            const after: u32 = if (std.mem.indexOfScalarPos(u8, source, s.end, '\n')) |n| @intCast(n + 1) else @intCast(source.len);
+            const after: u32 = if (std.mem.findScalarPos(u8, source, s.end, '\n')) |n| @intCast(n + 1) else @intCast(source.len);
             try imports.append(arena, .{ .name = try arena.dupe(u8, name), .path = try arena.dupe(u8, std.mem.trim(u8, source[s.start..s.end], "\"")), .after = after });
             continue;
         }
@@ -128,7 +128,7 @@ pub fn top(gpa: Allocator, arena: Allocator, source: []const u8) Allocator.Error
 /// The name a file at `path` is imported under: its name without its
 /// ending, made a name a script can write, and another where `taken` has it.
 pub fn aliasFor(arena: Allocator, path: []const u8, taken: Top) Allocator.Error![]const u8 {
-    const file = std.fs.path.stem(std.fs.path.basename(path));
+    const file = std.Io.Dir.path.stem(std.Io.Dir.path.basename(path));
     var base: std.ArrayList(u8) = .empty;
     for (file) |c| try base.append(arena, if (std.ascii.isAlphanumeric(c) or c == '_') c else '_');
     if (base.items.len == 0 or std.ascii.isDigit(base.items[0])) try base.insert(arena, 0, '_');
@@ -136,7 +136,7 @@ pub fn aliasFor(arena: Allocator, path: []const u8, taken: Top) Allocator.Error!
     if (!taken.has(base.items)) return base.items;
     var n: usize = 2;
     while (true) : (n += 1) {
-        const numbered = try std.fmt.allocPrint(arena, "{s}{d}", .{ base.items, n });
+        const numbered = try arena.print("{s}{d}", .{ base.items, n });
         if (!taken.has(numbered)) return numbered;
     }
 }
@@ -151,7 +151,7 @@ test "the cursor in an import's quotes, closed or not" {
         .{ .source = "print(\"ma$\")", .found = false },
         .{ .source = "const a = @import(\"math\")$;", .found = false },
     }) |case| {
-        const where = std.mem.indexOfScalar(u8, case.source, '$').?;
+        const where = std.mem.findScalar(u8, case.source, '$').?;
         const source = try std.mem.concat(gpa, u8, &.{ case.source[0..where], case.source[where + 1 ..] });
         defer gpa.free(source);
         const at = try importString(gpa, source, @intCast(where));
@@ -182,7 +182,7 @@ test "a file's top: its declarations, its imports and where the next goes, and a
     try std.testing.expectEqualStrings("Shop", t.decls[0].name);
     try std.testing.expectEqual(Kind.@"enum", t.decls[1].kind);
     try std.testing.expectEqualStrings("save", t.importOf("res://save.flux").?);
-    try std.testing.expectEqual(@as(u32, @intCast(std.mem.indexOf(u8, source, "\n\nstruct").? + 1)), t.importPlace(source));
+    try std.testing.expectEqual(@as(u32, @intCast(std.mem.find(u8, source, "\n\nstruct").? + 1)), t.importPlace(source));
     try std.testing.expectEqualStrings("save2", try aliasFor(arena, "res://items/save.flux", t));
     try std.testing.expectEqualStrings("my_list", try aliasFor(arena, "res://my-list.flux", t));
 

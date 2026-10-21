@@ -5,6 +5,7 @@
 //! `fn clamp01(x: f64) f64`, a Zig error becoming a Flux `error.Name`.
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 
 const Vm = @import("vm/Vm.zig");
 const Value = @import("vm/value.zig").Value;
@@ -43,11 +44,11 @@ pub fn fromValue(comptime T: type, vm: *Vm, v: Value, index: usize) Error!T {
         .optional => |o| return if (v.tag == .null) null else try fromValue(o.child, vm, v, index),
         .@"enum" => |e| {
             if (v.tag == .string) {
-                inline for (e.fields) |field| if (std.mem.eql(u8, field.name, v.as(object.String).bytes())) return @enumFromInt(field.value);
+                inline for (fx_meta.enumFields(e)) |field| if (std.mem.eql(u8, field.name, v.as(object.String).bytes())) return @fromBackingInt(field.value);
                 return vm.fail("argument {d} of `{s}` is \"{s}\", which is not one of {s}", .{ index + 1, argName(vm), v.as(object.String).bytes(), @typeName(T) });
             }
             if (v.tag == .int) {
-                inline for (e.fields) |field| if (field.value == v.asInt()) return @enumFromInt(field.value);
+                inline for (fx_meta.enumFields(e)) |field| if (field.value == v.asInt()) return @fromBackingInt(field.value);
                 return vm.fail("argument {d} of `{s}` is not a {s}", .{ index + 1, argName(vm), @typeName(T) });
             }
             return wrong(vm, index, "a string naming a member", v);
@@ -116,7 +117,7 @@ pub fn toValue(vm: *Vm, x: anytype) Error!Value {
 fn scriptParams(comptime F: type) usize {
     return comptime blk: {
         var n: usize = 0;
-        for (@typeInfo(F).@"fn".params) |p| {
+        for (fx_meta.fnParams(@typeInfo(F).@"fn")) |p| {
             if (p.type.? != *Vm) n += 1;
         }
         break :blk n;
@@ -132,7 +133,7 @@ pub fn wrap(comptime f: anytype) object.NativeFn {
         fn call(vm: *Vm, args: []Value) Error!Value {
             var tuple: std.meta.ArgsTuple(F) = undefined;
             comptime var at: usize = 0;
-            inline for (info.params, 0..) |p, i| {
+            inline for (fx_meta.fnParams(info), 0..) |p, i| {
                 if (p.type.? == *Vm) {
                     tuple[i] = vm;
                 } else {

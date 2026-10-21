@@ -38,7 +38,7 @@ pub const Tag = enum(u32) {
     _,
 
     pub fn isObject(tag: Tag) bool {
-        return @intFromEnum(tag) >= @intFromEnum(Tag.string);
+        return @backingInt(tag) >= @backingInt(Tag.string);
     }
 };
 

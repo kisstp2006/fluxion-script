@@ -214,7 +214,7 @@ pub fn global(r: *Recorder, c: *Compiler, span: diag.Span, g: Compiler.Global) A
 /// One of the host's types, named: `Sprite`, `Key`.
 pub fn hostType(r: *Recorder, c: *Compiler, span: diag.Span, name: []const u8, t: Type) Allocator.Error!void {
     const kind: Kind = if (c.pool.enumOf(t) != null) .@"enum" else .@"struct";
-    const detail = try std.fmt.allocPrint(r.arena(), "{s} {s}", .{ if (kind == .@"enum") "enum" else "struct", name });
+    const detail = try r.arena().print("{s} {s}", .{ if (kind == .@"enum") "enum" else "struct", name });
     try r.use(.{ .span = span, .kind = kind, .type = t, .doc = @import("host.zig").typeDoc(c.vm, name), .detail = detail });
 }
 
@@ -446,7 +446,7 @@ pub fn module(r: *Recorder, c: *Compiler, tree: ast.Module) Allocator.Error!void
             const start = @intFromPtr(t.name.ptr) -% @intFromPtr(c.source.ptr);
             if (start > c.source.len) continue;
             const name: ast.Name = .{ .text = t.name, .span = .{ .start = @intCast(start), .end = @intCast(start + t.name.len) } };
-            const detail = try std.fmt.allocPrint(r.arena(), "test \"{s}\"", .{t.name});
+            const detail = try r.arena().print("test \"{s}\"", .{t.name});
             try r.decls.append(r.gpa, .{ .at = c.at(name.span), .whole = t.span, .kind = .@"test", .name = t.name, .type = .void, .detail = detail, .doc = null });
         },
         else => {},
@@ -459,9 +459,9 @@ fn structDecl(r: *Recorder, c: *Compiler, node: *const ast.Struct) Allocator.Err
     } else return;
     const g = c.global(node.name.text) orelse return;
     const detail = if (info.parent) |p|
-        try std.fmt.allocPrint(r.arena(), "struct {s} extends {s}", .{ node.name.text, p.name })
+        try r.arena().print("struct {s} extends {s}", .{ node.name.text, p.name })
     else
-        try std.fmt.allocPrint(r.arena(), "struct {s}", .{node.name.text});
+        try r.arena().print("struct {s}", .{node.name.text});
     const self = try r.declare(c, .{ .kind = .@"struct", .name = node.name, .whole = node.span, .type = g.type, .doc = node.doc, .detail = detail }, null);
     for (node.fields) |f| {
         const fd = info.field(f.name.text) orelse continue;
@@ -507,7 +507,7 @@ fn enumDecl(r: *Recorder, c: *Compiler, node: *const ast.Enum) Allocator.Error!v
     const self = try r.declare(c, .{ .kind = .@"enum", .name = node.name, .whole = node.span, .type = g.type, .doc = node.doc, .detail = out.written() }, null);
     for (node.members, 0..) |m, i| {
         if (i >= info.type_obj.values.len) break;
-        const detail = try std.fmt.allocPrint(r.arena(), "{s}.{s} = {d}", .{ node.name.text, m.name.text, info.type_obj.values[i] });
+        const detail = try r.arena().print("{s}.{s} = {d}", .{ node.name.text, m.name.text, info.type_obj.values[i] });
         _ = try r.declare(c, .{ .kind = .enum_member, .name = m.name, .whole = m.name.span, .type = info.self_type, .doc = null, .detail = detail }, self);
     }
     for (node.methods) |m| {
@@ -522,7 +522,7 @@ fn enumDecl(r: *Recorder, c: *Compiler, node: *const ast.Enum) Allocator.Error!v
 
 /// A default or an initializer as written, when it is short enough to show.
 fn short(text: []const u8) ?[]const u8 {
-    if (text.len > 40 or std.mem.indexOfScalar(u8, text, '\n') != null) return null;
+    if (text.len > 40 or std.mem.findScalar(u8, text, '\n') != null) return null;
     return text;
 }
 

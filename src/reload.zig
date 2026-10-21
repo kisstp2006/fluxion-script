@@ -165,7 +165,7 @@ pub fn reload(vm: *Vm, module: *object.Module, source: []const u8) Error!Report 
 /// the modules it imports.
 fn recompileOrder(vm: *Vm, target: *object.Module) Allocator.Error![]*object.Module {
     const gpa = vm.gpa;
-    var set: std.AutoArrayHashMapUnmanaged(*object.Module, void) = .empty;
+    var set: std.array_hash_map.Auto(*object.Module, void) = .empty;
     defer set.deinit(gpa);
     try set.put(gpa, target, {});
     var grew = true;
@@ -206,7 +206,7 @@ fn oldCode(vm: *Vm, modules: []const *object.Module) Allocator.Error!ProtoSet {
         if (obj.kind != .proto) continue;
         const p = object.Proto.from(obj);
         const m = p.module orelse continue;
-        if (std.mem.indexOfScalar(*object.Module, modules, m) != null) try set.put(vm.gpa, p, {});
+        if (std.mem.findScalar(*object.Module, modules, m) != null) try set.put(vm.gpa, p, {});
     }
     return set;
 }
@@ -287,7 +287,7 @@ fn stopTasks(vm: *Vm, old_code: *const ProtoSet, changed: []const u8, stopped: *
         while (t.fiber.frames.items.len > 0) call.unwind(vm, &t.fiber);
         vm.scheduler.cancelTimer(t);
         t.state = .failed;
-        t.failure = std.fmt.allocPrint(vm.gpa, "stopped by a reload that changed `{s}`", .{changed}) catch null;
+        t.failure = vm.gpa.print("stopped by a reload that changed `{s}`", .{changed}) catch null;
         stopped.appendAssumeCapacity(t);
     }
 }

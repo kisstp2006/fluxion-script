@@ -172,7 +172,7 @@ pub fn hover(a: *const Analysis, arena: Allocator, offset: u32) Allocator.Error!
         var doc = d.doc;
         if (a.pool().signatureOf(d.type)) |sig| if (sig.coroutine) {
             const note = "A coroutine: `await` it for its result, or call it without `await` to start a task.";
-            doc = if (doc) |text| try std.fmt.allocPrint(arena, "{s}\n\n{s}", .{ text, note }) else note;
+            doc = if (doc) |text| try arena.print("{s}\n\n{s}", .{ text, note }) else note;
         };
         return .{ .span = u.span, .code = d.detail, .doc = doc };
     }

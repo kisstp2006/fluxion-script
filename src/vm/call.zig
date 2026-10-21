@@ -129,13 +129,7 @@ fn callClosure(vm: *Vm, f: *Fiber, c: *object.Closure, args: []const Value) Erro
     if (f.frames.items.len >= vm.options.max_frames) return stackOverflow(vm);
     const at = try f.free(vm.gpa, 1 + p.regs);
     const base = at + 1;
-    if (args.len > 0) {
-        if (@intFromPtr(base) > @intFromPtr(args.ptr)) {
-            std.mem.copyBackwards(Value, base[0..args.len], args);
-        } else {
-            std.mem.copyForwards(Value, base[0..args.len], args);
-        }
-    }
+    if (args.len > 0) @memmove(base[0..args.len], args);
     at[0] = .null;
     for (base[args.len..p.regs]) |*r| r.* = .null;
     try checkParams(vm, p, base, args.len);
