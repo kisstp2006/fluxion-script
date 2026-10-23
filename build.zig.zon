@@ -2,7 +2,7 @@
 
 .{
     .name = .fluxion_script,
-    .version = "0.2.0",
+    .version = "0.2.1",
     .minimum_zig_version = "0.17.0",
     .fingerprint = 0xda72f72e2a83ddae,
     // The commits fluxion-reflect and fluxion-engine pin, so a game gets one
