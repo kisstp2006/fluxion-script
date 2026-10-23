@@ -182,13 +182,14 @@ The compiler runs over the file as it is typed, with a listener that
 records what every name turned out to be, so an editor knows what the
 compiler knows:
 
-- **completions** - what is in scope, innermost first; after `x.` the fields and methods of `x`'s type - and of the host's values too, where the host says their type: `app.`, `self.entity.`; after `Enemy.` or `math.` what they declare; the enum's members after a `.` where one goes; the fields not yet given in `Enemy{ . }`;
+- **completions** - what is in scope, innermost first; after `x.` the fields and methods of `x`'s type - and of the host's values too, where the host says their type: `app.`, `self.entity.`; after `Enemy.` or `math.` what they declare; the enum's members after a `.` where one goes; the fields not yet given in `Enemy{ . }`; after `x is`, the types `x` may be first - an arm of the host's union, a struct extending its own - and past it, what that type has; inside a call's quotes, what the host says the string may be, told whose call it is;
 - **hovers** with the declaration, its types resolved, and its `///` doc; **signature help** with the argument you are on;
 - **go to definition** (F12, ctrl+click), **references**, an **outline**, **colours by meaning** - a field, a parameter, a signal - and **errors as you type**.
 
 Code that does not parse yet still gets answers: the line being typed has
-its brackets closed for the compiler, and a statement missing its `;` at the
-end of a line is kept.
+its brackets closed for the compiler - a condition with no body yet gets an
+empty one - what the file leaves open at its end is closed there, and a
+statement missing its `;` at the end of a line is kept.
 
 <table>
   <tr>

@@ -140,7 +140,12 @@ pub fn compile(f: *Func, e: *const ast.Expr, dst: ?u8, expected: Type) Error!Ope
         .is_type => |x| {
             const mark = f.free;
             const v = try compile(f, x.value, null, .unknown);
+            const rec = c.recording();
+            const answered = if (rec) |r| r.completion != null else true;
             const t = try @import("resolve.zig").typeExpr(c, x.type);
+            if (rec) |r| if (!answered and r.completion != null) {
+                r.tested = v.type;
+            };
             const out = try binary.result(f, dst, mark);
             try f.abc(.is, out, v.reg, 0);
             try f.emitWord(@backingInt(try c.pool.check(&c.vm.checks, c.vm.gpa, t)));

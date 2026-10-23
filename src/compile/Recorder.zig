@@ -142,6 +142,9 @@ completion: ?Completion = null,
 /// its own: a call's parameter, what a variable is. Its members are
 /// offered first where it is an enum.
 wanted: Type = .unknown,
+/// What the value an `is` tests is, where the placeholder is the type it is
+/// tested for: the types it may be are offered first.
+tested: Type = .unknown,
 
 pub fn init(gpa: Allocator, completing: bool) Recorder {
     return .{ .gpa = gpa, .arena_state = .init(gpa), .completing = completing };

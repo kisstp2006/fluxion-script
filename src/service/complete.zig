@@ -80,9 +80,11 @@ pub fn complete(gpa: Allocator, arena: Allocator, name: []const u8, source: []co
             return .{ .items = items, .start = at.start, .end = at.end };
         }
         // Inside the quotes of a string a call takes: what the host says it
-        // may say.
+        // may say, told whose call it is.
         if (options.strings) |strings| {
-            const values = try strings.values(strings.context, arena, at);
+            var argument = at;
+            argument.known = try knownCall(gpa, arena, name, source, at, options);
+            const values = try strings.values(strings.context, arena, argument);
             const items = try arena.alloc(Item, values.len);
             for (values, items) |value, *it| it.* = .{
                 .label = try arena.dupe(u8, value.label),
@@ -139,7 +141,8 @@ pub fn complete(gpa: Allocator, arena: Allocator, name: []const u8, source: []co
         .enum_members => |t| try add.enumMembers(t),
         .fields => |f| try add.fields(f.of, f.given),
         .types => |items| {
-            for (items) |it| try add.item(it, 1);
+            // After `x is`, the types `x` may be before the rest.
+            for (items) |it| try add.item(it, if (add.mayBe(a.recorder.tested, it.type)) 0 else 1);
             for (docs.types) |e| try add.push(e.name, .builtin_type, "", e.doc, 2);
         },
         .host_types => |items| for (items) |it| try add.item(it, 0),
@@ -186,6 +189,44 @@ fn hooks(gpa: Allocator, arena: Allocator, source: []const u8, ctx: cursor.Conte
             .caret = @intCast(head.len + 3 + indent.len + 4),
         });
     }
+}
+
+/// What the compiler knows of the call the string `at` is an argument of:
+/// the file is compiled with the string emptied and closed, and the call
+/// closed where the line leaves it open, so that the call is reached.
+fn knownCall(gpa: Allocator, arena: Allocator, name: []const u8, source: []const u8, at: cursor.StringArgument, options: service.Options) service.Error!cursor.StringArgument.Known {
+    const closed = at.end < source.len and source[at.end] == '"';
+    const emptied = try std.mem.concat(gpa, u8, &.{ source[0..at.start], if (closed) "" else "\"", source[at.end..] });
+    defer gpa.free(emptied);
+    // Past the closing quote, among the call's arguments still.
+    const after = at.start + 1;
+    const text = try cursor.rewriteForCall(gpa, emptied, after);
+    defer gpa.free(text);
+    const site = (try cursor.call(gpa, text, after)) orelse return .unknown;
+    const a = try Analysis.create(gpa, name, text, options, false);
+    defer a.deinit();
+    const c = for (a.recorder.calls.items) |c| {
+        if (c.callee_end == site.callee_end) break c;
+    } else return .unknown;
+    const u = a.useStarting(c.name.start) orelse return .unknown;
+    switch (u.kind) {
+        // One a value of the language's has: a list's, a string's.
+        .builtin_method => return .other,
+        .method, .function => {},
+        else => return .unknown,
+    }
+    const ht = a.pool().hostOf(u.owner) orelse return if (u.decl != null) .other else .unknown;
+    const found = host.member(a.vm, ht, a.textOf(c.name)) orelse return .unknown;
+    const method = switch (found) {
+        .method => |m| m,
+        else => return .unknown,
+    };
+    const sig = try host.signature(a.vm, arena, method);
+    if (site.arg >= sig.params.len) return .unknown;
+    return .{ .host = .{
+        .of = try arena.dupe(u8, host.nameOf(method.owner)),
+        .param = try arena.dupe(u8, sig.params[site.arg].name),
+    } };
 }
 
 /// What an `@import("` may name: the modules built in, and the files the
@@ -411,8 +452,33 @@ const Adder = struct {
             const set = for (given) |g| {
                 if (std.mem.eql(u8, g, fd.name)) break true;
             } else false;
-            if (!set) try ad.declared(fd.name, .field, fd.type, .{ .file = fd.file, .span = fd.span }, 0);
+            if (set) continue;
+            if (fd.host) {
+                try ad.push(fd.name, .field, "given by the host", fd.doc, 0);
+            } else {
+                try ad.declared(fd.name, .field, fd.type, .{ .file = fd.file, .span = fd.span }, 0);
+            }
         }
+    }
+
+    /// Whether a value of type `tested` may be one of the type `meta` names,
+    /// and is not known to be one already: an arm of the host's union it is,
+    /// a struct extending its own.
+    fn mayBe(ad: *const Adder, tested: Type, meta: Type) bool {
+        const p = ad.a.pool();
+        const inner = p.metaOf(meta) orelse return false;
+        const of = p.isOptional(tested) orelse tested;
+        if (p.hostOf(of)) |u| {
+            if (u.kind != .@"union") return false;
+            const arm = p.hostOf(inner) orelse return false;
+            const owner = host.unionOf(ad.a.vm, arm) orelse return false;
+            return owner.same(u);
+        }
+        const s = p.structOf(of) orelse return false;
+        const sub = p.structOf(inner) orelse return false;
+        var at = sub.parent;
+        while (at) |x| : (at = x.parent) if (x == s) return true;
+        return false;
     }
 
     fn moduleTypes(ad: *Adder, t: Type) Allocator.Error!void {

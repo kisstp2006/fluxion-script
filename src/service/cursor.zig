@@ -357,6 +357,27 @@ pub const StringArgument = struct {
     /// The text inside the quotes, which a completion replaces.
     start: u32,
     end: u32,
+    /// What the compiler knows of the call, which the service finds out
+    /// before it asks the host: see `Known`.
+    known: Known = .unknown,
+
+    pub const Known = union(enum) {
+        /// The code does not compile as far as the call, or what the call is
+        /// on is of no type known: `receiver` and `callee` are all there is.
+        unknown,
+        /// A method of one of the host's types.
+        host: struct {
+            /// The type it is declared in, by its name to scripts: `App`,
+            /// `InputEvent` for a method of a union called on an arm of it,
+            /// the type an extension gives a method from.
+            of: []const u8,
+            /// The parameter the string is given for, as the host names it.
+            param: []const u8,
+        },
+        /// Something else: a function or a method of the script's, one a
+        /// value of the language's has.
+        other,
+    };
 };
 
 /// The string argument the cursor is inside the quotes of, if it is in one:
@@ -461,6 +482,7 @@ fn rewriteWith(gpa: Allocator, source: []const u8, start: u32, end: u32, placeho
     }
     try closers(gpa, source, start, end, &out);
     try out.appendSlice(gpa, source[end..]);
+    try closeTheRest(gpa, &out);
     return out.toOwnedSlice(gpa);
 }
 
@@ -470,20 +492,17 @@ fn followedByAssign(source: []const u8, from: usize) bool {
     return i < source.len and source[i] == '=' and (i + 1 == source.len or source[i + 1] != '=');
 }
 
-/// The `)` and `]` the statement leaves open before the word, when nothing
-/// follows it on its line and nothing after closes them: `foo(a, b` typed
-/// so far, with the line not yet finished.
+/// The `)` and `]` the statement leaves open before the word that nothing
+/// after closes before the statement ends: `foo(a, b` typed so far, with
+/// the line not yet finished, or `if (x.` with the `{` of its body after.
+/// A condition closed with nothing after it gets an empty body too.
 fn closers(gpa: Allocator, source: []const u8, start: u32, end: u32, out: *std.ArrayList(u8)) Allocator.Error!void {
-    var i: usize = end;
-    while (i < source.len and source[i] != '\n') : (i += 1) {
-        if (source[i] == '/' and i + 1 < source.len and source[i + 1] == '/') break;
-        if (source[i] != ' ' and source[i] != '\t' and source[i] != '\r') return;
-    }
     const tokens = try tokenize(gpa, source, 0, source.len);
     defer gpa.free(tokens);
-    // The brackets open before the word, back to its statement's start.
-    var open: [32]u8 = undefined;
-    var count: usize = 0;
+    // The brackets open before the word, back to its statement's start,
+    // innermost first: where each is among the tokens.
+    var open: std.ArrayList(usize) = .empty;
+    defer open.deinit(gpa);
     var k: usize = 0;
     while (k < tokens.len and tokens[k].end <= start and tokens[k].kind != .eof) k += 1;
     var depth: usize = 0;
@@ -493,9 +512,7 @@ fn closers(gpa: Allocator, source: []const u8, start: u32, end: u32, out: *std.A
         switch (tokens[j].kind) {
             .r_paren, .r_bracket => depth += 1,
             .l_paren, .l_bracket => if (depth == 0) {
-                if (count == open.len) break :back;
-                open[count] = if (tokens[j].kind == .l_paren) ')' else ']';
-                count += 1;
+                try open.append(gpa, j);
             } else {
                 depth -= 1;
             },
@@ -503,17 +520,24 @@ fn closers(gpa: Allocator, source: []const u8, start: u32, end: u32, out: *std.A
             else => {},
         }
     }
-    if (count == 0) return;
+    if (open.items.len == 0) return;
     // Those closed after the word, before its statement ends, need nothing.
+    // A `{ ... }` after it - a lambda's body, a struct literal, the body of
+    // the `if` whose condition is being typed - is passed over whole.
     var f = k;
     while (f < tokens.len and tokens[f].start < end) f += 1;
+    const next = tokens[f].kind;
     depth = 0;
-    var pending = count;
+    var pending = open.items.len;
     forward: while (f < tokens.len and pending > 0) : (f += 1) {
         const t = tokens[f];
         switch (t.kind) {
-            .eof, .semicolon, .l_brace, .r_brace => if (depth == 0) break :forward,
-            .l_paren, .l_bracket => depth += 1,
+            .eof => break :forward,
+            .semicolon => if (depth == 0) break :forward,
+            .l_paren, .l_bracket, .l_brace => depth += 1,
+            .r_brace => if (depth == 0) break :forward else {
+                depth -= 1;
+            },
             .r_paren, .r_bracket => if (depth > 0) {
                 depth -= 1;
             } else {
@@ -523,8 +547,47 @@ fn closers(gpa: Allocator, source: []const u8, start: u32, end: u32, out: *std.A
             else => {},
         }
     }
+    if (pending == 0) return;
     // `open` runs innermost first, which is the order they close in.
-    for (open[0..pending]) |closer| try out.append(gpa, closer);
+    for (open.items[0..pending]) |o| try out.append(gpa, if (tokens[o].kind == .l_paren) ')' else ']');
+    // `if (x.` at the end of its block: the `if` needs a body to parse.
+    const outer = open.items[pending - 1];
+    if (outer > 0 and (next == .eof or next == .r_brace)) switch (tokens[outer - 1].kind) {
+        .kw_if, .kw_while, .kw_switch => try out.appendSlice(gpa, " {}"),
+        else => {},
+    };
+}
+
+/// What the file still leaves open at its end - the `{` of a function
+/// written at the bottom of the file, being typed - closed there, on a line
+/// of its own, so that the code before it compiles. A bracket closed closes
+/// what was left open inside it too.
+fn closeTheRest(gpa: Allocator, out: *std.ArrayList(u8)) Allocator.Error!void {
+    const tokens = try tokenize(gpa, out.items, 0, out.items.len);
+    defer gpa.free(tokens);
+    var open: std.ArrayList(u8) = .empty;
+    defer open.deinit(gpa);
+    for (tokens) |t| switch (t.kind) {
+        .l_paren => try open.append(gpa, ')'),
+        .l_bracket => try open.append(gpa, ']'),
+        .l_brace => try open.append(gpa, '}'),
+        .r_paren, .r_bracket, .r_brace => {
+            const closer: u8 = switch (t.kind) {
+                .r_paren => ')',
+                .r_bracket => ']',
+                else => '}',
+            };
+            if (std.mem.findScalarLast(u8, open.items, closer)) |i| open.shrinkRetainingCapacity(i);
+        },
+        else => {},
+    };
+    if (open.items.len == 0) return;
+    try out.append(gpa, '\n');
+    var i = open.items.len;
+    while (i > 0) {
+        i -= 1;
+        try out.append(gpa, open.items[i]);
+    }
 }
 
 fn lineStart(source: []const u8, at_offset: u32) bool {
@@ -613,4 +676,50 @@ test "the line being typed is closed for the compiler" {
     const out2 = try rewrite(testing.allocator, closed_later, .{ .kind = .name, .start = s2, .end = s2 + 3 });
     defer testing.allocator.free(out2);
     try testing.expectEqualStrings("heal(a,\n    " ++ Recorder.placeholder ++ "\n);\n", out2);
+}
+
+/// `text` `n` times over.
+fn times(comptime text: []const u8, comptime n: usize) []const u8 {
+    comptime {
+        var out: []const u8 = "";
+        for (0..n) |_| out = out ++ text;
+        return out;
+    }
+}
+
+test "what the code being typed leaves open is closed for the compiler, and nothing that closes later" {
+    const P = Recorder.placeholder;
+    const Case = struct { []const u8, []const u8 };
+    for ([_]Case{
+        // The condition's `)` before the body after it, on the same line.
+        .{ "fn f() { if (x.$ {} }", "fn f() { if (x." ++ P ++ ") {} }" },
+        .{ "fn f() { if (x.$ }", "fn f() { if (x." ++ P ++ ") {} }" },
+        // A condition at the end of the file: its body empty.
+        .{ "fn f() {\n    while (a and x.$", "fn f() {\n    while (a and x." ++ P ++ ") {}\n}" },
+        // One whose body is on the next line keeps it.
+        .{ "fn f() {\n    if (x.$\n        print(1);\n}", "fn f() {\n    if (x." ++ P ++ ")\n        print(1);\n}" },
+        // A lambda, a struct literal after it: the call closes after them.
+        .{ "fn f() { xs.each(x.$, |a| { print(a); }); }", "fn f() { xs.each(x." ++ P ++ ", |a| { print(a); }); }" },
+        .{ "fn f() { put(x.$, Point{ .x = 1 }); }", "fn f() { put(x." ++ P ++ ", Point{ .x = 1 }); }" },
+        // The end of the file reached inside a function: what the line
+        // leaves open closed after the word, the function on a line of its
+        // own.
+        .{ "fn f() {\n    x.$", "fn f() {\n    x." ++ P ++ "\n}" },
+        .{ "fn f() {\n    print([x.$", "fn f() {\n    print([x." ++ P ++ "])\n}" },
+        // A `//` at the end does not take them.
+        .{ "fn f() {\n    x.$ // here", "fn f() {\n    x." ++ P ++ " // here\n}" },
+        // As deep as it goes.
+        .{ comptime (times("f(", 40) ++ "x.$"), comptime (times("f(", 40) ++ "x." ++ P ++ times(")", 40)) },
+    }) |case| {
+        const where = std.mem.findScalar(u8, case[0], '$').?;
+        const source = try std.mem.concat(testing.allocator, u8, &.{ case[0][0..where], case[0][where + 1 ..] });
+        defer testing.allocator.free(source);
+        const ctx = try at(testing.allocator, source, @intCast(where));
+        const out = try rewrite(testing.allocator, source, ctx);
+        defer testing.allocator.free(out);
+        testing.expectEqualStrings(case[1], out) catch |e| {
+            std.debug.print("in `{s}`\n", .{case[0]});
+            return e;
+        };
+    }
 }

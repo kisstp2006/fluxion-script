@@ -248,6 +248,88 @@ test "code that does not parse still gets what the file declares" {
     try expectOffered(arena.allocator(), "fn broken( {\n    fi$\n", &.{ "fight", "Actor", "print", "while" }, &.{});
 }
 
+test "code being typed at the end of the file, its blocks and brackets still open, gets what it would closed" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // A member, a local, in a function not closed yet.
+    try expectOffered(a, "fn f(x: Actor) {\n    x.$", &.{ "hp", "hit" }, &.{});
+    try expectOffered(a, "fn f(count: int) {\n    if (count > 1) {\n        co$", &.{"count"}, &.{});
+    try expectOffered(a, "struct Hero {\n    fn hit(self, by: Actor) {\n        if (by.hp > 0 and by.$", &.{ "hp", "name" }, &.{});
+    try expectOffered(a, "fn f() {\n    print(Actor{ .$", &.{ "hp", "name" }, &.{});
+    // A condition's `)` not typed, with the rest of its line after it.
+    try expectOffered(a, "fn f(x: Actor) {\n    if (x.$ {}\n}\n", &.{"hp"}, &.{});
+    try expectOffered(a, "fn f(x: Actor) {\n    if (x.$ }\n", &.{"hp"}, &.{});
+    // A lambda after it on the line, which closes the call itself.
+    try expectOffered(a, "fn f(x: Actor) {\n    print(x.$, fn() int { return 1; });\n}\n", &.{"hp"}, &.{});
+    // However deep.
+    try expectOffered(a, "fn f(x: Actor) {\n    print(" ++ comptime times("(", 40) ++ "x.$", &.{"hp"}, &.{});
+}
+
+/// `text` `n` times over.
+fn times(comptime text: []const u8, comptime n: usize) []const u8 {
+    comptime {
+        var out: []const u8 = "";
+        for (0..n) |_| out = out ++ text;
+        return out;
+    }
+}
+
+fn rankOf(c: service.Completions, label: []const u8) ?u8 {
+    for (c.items) |i| if (std.mem.eql(u8, i.label, label)) return i.rank;
+    return null;
+}
+
+test "after `is`, the types the value may be come first: those extending its own" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const extended = "struct Hero extends Actor {\n    var fame: int = 0;\n}\nstruct Villain extends Hero {}\n";
+    const c = try completions(arena.allocator(), extended ++ "fn f(x: Actor) {\n    if (x is $) {}\n}\n");
+    try testing.expectEqual(@as(?u8, 0), rankOf(c, "Hero"));
+    try testing.expectEqual(@as(?u8, 0), rankOf(c, "Villain"));
+    try testing.expectEqual(@as(?u8, 1), rankOf(c, "Actor"));
+    try testing.expectEqual(@as(?u8, 1), rankOf(c, "Mood"));
+    try testing.expectEqual(@as(?u8, 2), rankOf(c, "int"));
+    // And past it, what the one it is has.
+    try expectOffered(arena.allocator(), extended ++ "fn f(x: Actor) {\n    if (x is Hero) x.$\n}\n", &.{ "fame", "hp", "hit" }, &.{});
+    // A value of no type known may be anything: nothing first.
+    const any = try completions(arena.allocator(), extended ++ "fn f(x: any) {\n    if (x is $) {}\n}\n");
+    try testing.expectEqual(@as(?u8, 1), rankOf(any, "Hero"));
+}
+
+/// What the host is told of the call the last string asked about is in.
+var told: ?service.StringArgument.Known = null;
+
+fn tell(_: ?*anyopaque, arena: std.mem.Allocator, argument: service.StringArgument) std.mem.Allocator.Error![]const service.StringValue {
+    _ = arena;
+    told = argument.known;
+    return &.{};
+}
+
+test "inside a call's quotes the host is told whether the call is one of the script's, the language's, or of nothing known" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const options: service.Options = .{ .strings = .{ .values = tell } };
+    const Case = struct { []const u8, []const u8 };
+    for ([_]Case{
+        .{ "fn look(name: string) {}\nfn f() {\n    look(\"$\");\n}\n", "other" },
+        .{ "fn f(x: Actor) {\n    x.died.emit(\"$\");\n}\n", "other" },
+        .{ "fn f() {\n    print([\"a\"].join(\"$\"));\n}\n", "other" },
+        .{ "fn f(x: any) {\n    x.find(\"$\");\n}\n", "unknown" },
+        // The string and the call not closed yet.
+        .{ "fn look(name: string) {}\nfn f() {\n    look(\"$", "other" },
+    }) |case| {
+        const where = std.mem.findScalar(u8, case[0], '$').?;
+        const source = try std.mem.concat(arena.allocator(), u8, &.{ program, case[0][0..where], case[0][where + 1 ..] });
+        told = null;
+        _ = try service.complete(testing.allocator, arena.allocator(), "arena.flux", source, @intCast(program.len + where), options);
+        testing.expectEqualStrings(case[1], @tagName(told.?)) catch |e| {
+            std.debug.print("in `{s}`\n", .{case[0]});
+            return e;
+        };
+    }
+}
+
 fn signature(arena: std.mem.Allocator, extra: []const u8) !?service.Signature {
     const cursor = std.mem.findScalar(u8, extra, '$').?;
     const source = try arena.print("{s}{s}{s}", .{ program, extra[0..cursor], extra[cursor + 1 ..] });
