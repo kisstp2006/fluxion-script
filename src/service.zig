@@ -33,6 +33,13 @@ pub const Completions = complete_mod.Completions;
 pub const Signature = complete_mod.Signature;
 pub const cursor = @import("service/cursor.zig");
 pub const docs = @import("service/docs.zig");
+const catalog_mod = @import("service/catalog.zig");
+/// Everything a script can call or read, as data: see `service/catalog.zig`.
+pub const Catalog = catalog_mod.Catalog;
+pub const catalog = catalog_mod.catalog;
+pub const CatalogMember = catalog_mod.Member;
+pub const CatalogType = catalog_mod.Type;
+pub const CatalogParam = catalog_mod.Param;
 
 pub const Error = error{ OutOfMemory, SetupFailed };
 

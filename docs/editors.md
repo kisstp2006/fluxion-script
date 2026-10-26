@@ -206,6 +206,27 @@ Where its scripts are of more than one kind - a game's, and an editor's own
 that know the editor - `given_for` picks the options for a file by its path,
 and `given` serves the rest.
 
+### Everything there is, as data
+
+An editor that draws scripts as nodes, rather than one that writes them, wants
+what a completion offers as a whole: `service.catalog` gives it, with the same
+`options`.
+
+```zig
+const all = try service.catalog(gpa, arena, options);
+for (all.types) |t| ...      // the host's types: each field, method and signal, with parameters and docs
+for (all.globals) |g| ...    // `app`, `files`: what every script has
+for (all.hooks) |h| ...      // the methods the host calls: `update(dt: float)`
+for (all.builtins) |f| ...   // `print`, `wait`, `clamp`
+for (all.modules) |m| ...    // each file `options.imports` lists: its functions, structs and enums
+```
+
+Its types are written as a script writes them (`float`, `Entity`, `[int]`), so
+nothing in it needs the VM after it is made. A function's annotations come
+with it, as written: `@node("Weather", "cloud") fn rain() {}` gives the
+annotation `node` with the arguments `"Weather"` and `"cloud"`. What they mean is
+the editor's to say, as a field's annotations are the host's.
+
 ## The editor, in a program
 
 [fluxion-code](https://github.com/kisstp2006/fluxion-code) is a code editor

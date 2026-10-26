@@ -789,3 +789,85 @@ test "what a name is on a host type is found once, and found again once an exten
     try vm.extend(deck, reflect.typeOf(Table), try vm.handle(&table));
     try testing.expect(bridge.memberOf(vm, deck, "dealOut").extension != null);
 }
+
+const weather_source =
+    \\/// Makes it rain.
+    \\@node("Weather", "cloud") fn rain(amount: float) bool { return amount > 0.0; }
+    \\struct Cloud {
+    \\    var size: float = 1.0;
+    \\    fn grow(self, by: float) { self.size += by; }
+    \\}
+    \\
+;
+
+fn loadWeather(_: ?*anyopaque, gpa: std.mem.Allocator, _: []const u8, path: []const u8) anyerror!Vm.Loader.Loaded {
+    if (!std.mem.eql(u8, path, "weather.flux")) return error.FileNotFound;
+    return .{ .name = try gpa.dupe(u8, path), .source = try gpa.dupe(u8, weather_source) };
+}
+
+fn listWeather(_: ?*anyopaque, arena: std.mem.Allocator) std.mem.Allocator.Error![]const []const u8 {
+    const out = try arena.alloc([]const u8, 1);
+    out[0] = "weather.flux";
+    return out;
+}
+
+test "the catalog lists the host's types and their members, the globals, the hooks, what is built in, and what an imported file declares, with its functions' annotations" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var given = options;
+    given.loader = .{ .load = loadWeather };
+    given.imports = .{ .list = listWeather };
+    const found = try service.catalog(testing.allocator, arena.allocator(), given);
+
+    const deck = found.typeNamed("Deck").?;
+    const play = for (deck.members) |*m| {
+        if (std.mem.eql(u8, m.name, "play")) break m;
+    } else return error.TestUnexpectedResult;
+    try testing.expectEqual(service.CatalogMember.Kind.method, play.kind);
+    try testing.expectEqualStrings("speed", play.params[1].name);
+    try testing.expectEqualStrings("1.0", play.params[1].default.?);
+    try testing.expectEqualStrings("Plays a clip", play.doc.?);
+    var signals: usize = 0;
+    var fields: usize = 0;
+    for (deck.members) |m| switch (m.kind) {
+        .signal => signals += 1,
+        .field => fields += 1,
+        else => {},
+    };
+    try testing.expectEqual(@as(usize, 2), signals);
+    try testing.expect(fields > 0);
+    // A method another type gives it is its own.
+    try testing.expect(for (deck.members) |m| {
+        if (std.mem.eql(u8, m.name, "dealOut")) break true;
+    } else false);
+    try testing.expectEqualStrings("stop", found.typeNamed("Mode").?.values[0]);
+
+    try testing.expectEqualStrings("deck", found.globals[0].name);
+    try testing.expectEqualStrings("Deck", found.globals[0].type);
+    try testing.expectEqualStrings("tick", found.hooks[0].name);
+    try testing.expectEqualStrings("dt", found.hooks[0].params[0].name);
+    try testing.expectEqualStrings("float", found.hooks[0].params[0].type);
+
+    const clamp = for (found.builtins) |*m| {
+        if (std.mem.eql(u8, m.name, "clamp")) break m;
+    } else return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(usize, 3), clamp.params.len);
+    try testing.expectEqualStrings("float", clamp.type);
+
+    const weather = found.modules[0];
+    try testing.expect(!weather.broken);
+    const rain = weather.functions[0];
+    try testing.expectEqualStrings("rain", rain.name);
+    try testing.expectEqualStrings("bool", rain.type);
+    try testing.expectEqualStrings("amount", rain.params[0].name);
+    try testing.expectEqualStrings("Makes it rain.", rain.doc.?);
+    const node = rain.annotation("node").?;
+    try testing.expectEqualStrings("\"Weather\"", node[0]);
+    try testing.expectEqualStrings("\"cloud\"", node[1]);
+    const cloud = weather.types[0];
+    try testing.expectEqualStrings("Cloud", cloud.name);
+    try testing.expectEqualStrings("size", cloud.members[0].name);
+    try testing.expectEqualStrings("grow", cloud.members[1].name);
+    try testing.expectEqual(service.CatalogMember.Kind.method, cloud.members[1].kind);
+    try testing.expectEqualStrings("by", cloud.members[1].params[0].name);
+}

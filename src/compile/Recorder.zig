@@ -82,6 +82,15 @@ pub const Decl = struct {
     doc: ?[]const u8,
     /// The declaration it is a member of, as an index into `decls`.
     parent: ?u32 = null,
+    /// A function's annotations, as written: `@node("Weather", "cloud")`.
+    /// What a field's say is kept with the field: see `flux.annotationOf`.
+    annotations: []const Annotation = &.{},
+};
+
+/// An annotation of a function's, its arguments as their text.
+pub const Annotation = struct {
+    name: []const u8,
+    args: []const []const u8,
 };
 
 /// A name that could be written somewhere.
@@ -409,6 +418,7 @@ const New = struct {
     doc: ?[]const u8,
     detail: []const u8,
     mutable: bool = false,
+    annotations: []const Annotation = &.{},
 };
 
 fn declare(r: *Recorder, c: *Compiler, d: New, parent: ?u32) Allocator.Error!u32 {
@@ -421,6 +431,7 @@ fn declare(r: *Recorder, c: *Compiler, d: New, parent: ?u32) Allocator.Error!u32
         .detail = d.detail,
         .doc = if (d.doc) |text| try r.arena().dupe(u8, text) else null,
         .parent = parent,
+        .annotations = d.annotations,
     });
     if (c.file == r.file) try r.use(.{ .span = d.name.span, .kind = d.kind, .type = d.type, .decl = c.at(d.name.span), .is_decl = true, .mutable = d.mutable });
     return @intCast(r.decls.items.len - 1);
@@ -434,7 +445,7 @@ pub fn module(r: *Recorder, c: *Compiler, tree: ast.Module) Allocator.Error!void
             const g = c.global(node.name.?.text) orelse continue;
             if (g.node != s) continue;
             const sig = c.pool.signatureOf(g.type) orelse continue;
-            _ = try r.declare(c, .{ .kind = .function, .name = node.name.?, .whole = node.span, .type = g.type, .doc = node.doc, .detail = try r.fnText(c, null, node, sig) }, null);
+            _ = try r.declare(c, .{ .kind = .function, .name = node.name.?, .whole = node.span, .type = g.type, .doc = node.doc, .detail = try r.fnText(c, null, node, sig), .annotations = try r.annotationsOf(c, node.annotations) }, null);
         },
         .@"struct" => |node| try r.structDecl(c, node),
         .@"enum" => |node| try r.enumDecl(c, node),
@@ -485,7 +496,7 @@ fn structDecl(r: *Recorder, c: *Compiler, node: *const ast.Struct) Allocator.Err
     for (node.methods) |m| {
         const md = info.methods.get(m.name.?.text) orelse continue;
         if (md.span.start != m.name.?.span.start) continue;
-        _ = try r.declare(c, .{ .kind = .method, .name = m.name.?, .whole = m.span, .type = try c.pool.function(md.sig), .doc = m.doc, .detail = try r.fnText(c, node.name.text, m, md.sig) }, self);
+        _ = try r.declare(c, .{ .kind = .method, .name = m.name.?, .whole = m.span, .type = try c.pool.function(md.sig), .doc = m.doc, .detail = try r.fnText(c, node.name.text, m, md.sig), .annotations = try r.annotationsOf(c, m.annotations) }, self);
     }
 }
 
@@ -516,8 +527,23 @@ fn enumDecl(r: *Recorder, c: *Compiler, node: *const ast.Enum) Allocator.Error!v
     for (node.methods) |m| {
         const md = info.methods.get(m.name.?.text) orelse continue;
         if (md.span.start != m.name.?.span.start) continue;
-        _ = try r.declare(c, .{ .kind = .method, .name = m.name.?, .whole = m.span, .type = try c.pool.function(md.sig), .doc = m.doc, .detail = try r.fnText(c, node.name.text, m, md.sig) }, self);
+        _ = try r.declare(c, .{ .kind = .method, .name = m.name.?, .whole = m.span, .type = try c.pool.function(md.sig), .doc = m.doc, .detail = try r.fnText(c, node.name.text, m, md.sig), .annotations = try r.annotationsOf(c, m.annotations) }, self);
     }
+}
+
+/// What `annotations` say, as written, in the recorder's arena.
+fn annotationsOf(r: *Recorder, c: *Compiler, annotations: []const ast.Annotation) Allocator.Error![]const Annotation {
+    if (annotations.len == 0) return &.{};
+    const out = try r.arena().alloc(Annotation, annotations.len);
+    for (annotations, out) |a, *into| {
+        const args = try r.arena().alloc([]const u8, a.args.len);
+        for (a.args, args) |e, *arg| {
+            const ok = e.span.end <= c.source.len and e.span.start < e.span.end;
+            arg.* = try r.arena().dupe(u8, if (ok) c.source[e.span.start..e.span.end] else "");
+        }
+        into.* = .{ .name = try r.arena().dupe(u8, a.name.text), .args = args };
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------------------
