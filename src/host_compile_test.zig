@@ -854,7 +854,24 @@ test "the catalog lists the host's types and their members, the globals, the hoo
     try testing.expectEqual(@as(usize, 3), clamp.params.len);
     try testing.expectEqualStrings("float", clamp.type);
 
-    const weather = found.modules[0];
+    // What a value built in has, its receiver's types as `any`.
+    const list = for (found.values) |*t| {
+        if (std.mem.eql(u8, t.name, "list")) break t;
+    } else return error.TestUnexpectedResult;
+    const push = for (list.members) |*m| {
+        if (std.mem.eql(u8, m.name, "push")) break m;
+    } else return error.TestUnexpectedResult;
+    try testing.expectEqualStrings("any", push.params[0].type);
+    try testing.expectEqualStrings("len", list.members[0].name);
+    const math = found.modules[0];
+    try testing.expect(math.builtin);
+    try testing.expectEqualStrings("math", math.path);
+    try testing.expectEqualStrings("pi", math.constants[0].name);
+    try testing.expect(math.functions.len > 5);
+
+    const weather = for (found.modules) |m| {
+        if (std.mem.eql(u8, m.path, "weather.flux")) break m;
+    } else return error.TestUnexpectedResult;
     try testing.expect(!weather.broken);
     const rain = weather.functions[0];
     try testing.expectEqualStrings("rain", rain.name);

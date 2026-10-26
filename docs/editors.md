@@ -218,7 +218,8 @@ for (all.types) |t| ...      // the host's types: each field, method and signal,
 for (all.globals) |g| ...    // `app`, `files`: what every script has
 for (all.hooks) |h| ...      // the methods the host calls: `update(dt: float)`
 for (all.builtins) |f| ...   // `print`, `wait`, `clamp`
-for (all.modules) |m| ...    // each file `options.imports` lists: its functions, structs and enums
+for (all.values) |t| ...     // what a list, a string, a vector, a signal... has: `push`, `len`, `connect`
+for (all.modules) |m| ...    // `math`, `json`, `hash`, `url`, and each file `options.imports` lists
 ```
 
 Its types are written as a script writes them (`float`, `Entity`, `[int]`), so

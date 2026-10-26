@@ -90,12 +90,16 @@ pub const Hook = struct {
     doc: ?[]const u8 = null,
 };
 
-/// What a file a script may import declares.
+/// What a file a script may import declares, or a module built in.
 pub const Module = struct {
-    /// As `@import` takes it.
+    /// As `@import` takes it: a file's path, or a built-in's name - `math`.
     path: []const u8,
     types: []const Type = &.{},
     functions: []const Member = &.{},
+    /// Its values that are no function: `math.pi`.
+    constants: []const Member = &.{},
+    /// One of the modules built in, not a file.
+    builtin: bool = false,
     /// It does not compile: what it declares may be short of what it says.
     broken: bool = false,
 };
@@ -106,6 +110,14 @@ pub const Catalog = struct {
     hooks: []const Hook,
     /// The functions there without an import: `print`, `wait`, `clamp`.
     builtins: []const Member,
+    /// What a value built into the language has: a list's `push` and `len`,
+    /// a string's `upper`, a vector's `length`, a signal's `connect`. Named
+    /// `list`, `map`, `string`, `vec2`, `vec3`, `color`, `quat`, `signal`
+    /// and `error`; a type in what they say that the value's own decides is
+    /// `any`.
+    values: []const Type = &.{},
+    /// The modules built in - `math`, `json`, `hash`, `url` - and each file
+    /// `options.imports` lists.
     modules: []const Module,
 
     pub fn typeNamed(self: *const Catalog, name: []const u8) ?*const Type {
@@ -162,7 +174,45 @@ pub fn catalog(gpa: Allocator, arena: Allocator, options: service.Options) servi
     var builtins: std.ArrayList(Member) = .empty;
     for (docs.prelude) |e| try builtins.append(arena, try fromSig(arena, e));
 
+    var values: std.ArrayList(Type) = .empty;
+    const value_types = [_]struct { name: []const u8, methods: []const docs.Entry, properties: []const []const u8 }{
+        .{ .name = "list", .methods = &docs.list, .properties = &.{"len"} },
+        .{ .name = "map", .methods = &docs.map, .properties = &.{"len"} },
+        .{ .name = "string", .methods = &docs.string, .properties = &.{"len"} },
+        .{ .name = "vec2", .methods = &docs.vector, .properties = &.{ "x", "y" } },
+        .{ .name = "vec3", .methods = &docs.vector, .properties = &.{ "x", "y", "z" } },
+        .{ .name = "color", .methods = &docs.color, .properties = &.{ "r", "g", "b", "a" } },
+        .{ .name = "quat", .methods = &docs.quat, .properties = &.{ "x", "y", "z", "w" } },
+        .{ .name = "signal", .methods = &docs.signal, .properties = &.{} },
+        .{ .name = "error", .methods = &.{}, .properties = &.{ "name", "message" } },
+    };
+    for (value_types) |vt| {
+        var members: std.ArrayList(Member) = .empty;
+        for (vt.properties) |name| if (docs.find(&docs.property, name)) |e| {
+            const colon = std.mem.indexOf(u8, e.sig, ": ") orelse continue;
+            try members.append(arena, .{ .name = e.name, .kind = .field, .type = e.sig[colon + 2 ..], .doc = e.doc });
+        };
+        for (vt.methods) |e| {
+            var m = try fromSig(arena, e);
+            m.kind = .method;
+            try members.append(arena, m);
+        }
+        try values.append(arena, .{ .name = vt.name, .kind = .host, .members = members.items });
+    }
+
     var modules: std.ArrayList(Module) = .empty;
+    for ([_][]const u8{ "math", "json", "hash", "url" }) |name| {
+        var functions: std.ArrayList(Member) = .empty;
+        var constants: std.ArrayList(Member) = .empty;
+        for (docs.module(name)) |e| {
+            if (std.mem.indexOfScalar(u8, e.sig, '(') != null) {
+                try functions.append(arena, try fromSig(arena, e));
+            } else if (std.mem.indexOf(u8, e.sig, ": ")) |colon| {
+                try constants.append(arena, .{ .name = e.name, .kind = .field, .type = e.sig[colon + 2 ..], .doc = e.doc });
+            }
+        }
+        try modules.append(arena, .{ .path = name, .functions = functions.items, .constants = constants.items, .builtin = true });
+    }
     if (options.imports) |imports| if (options.loader) |loader| {
         for (try imports.list(imports.context, arena)) |path| {
             const loaded = loader.load(loader.context, gpa, path, path) catch continue;
@@ -172,7 +222,7 @@ pub fn catalog(gpa: Allocator, arena: Allocator, options: service.Options) servi
         }
     };
 
-    return .{ .types = all_types.items, .globals = globals.items, .hooks = hooks.items, .builtins = builtins.items, .modules = modules.items };
+    return .{ .types = all_types.items, .globals = globals.items, .hooks = hooks.items, .builtins = builtins.items, .values = values.items, .modules = modules.items };
 }
 
 fn dupeOr(arena: Allocator, text: ?[]const u8) Allocator.Error!?[]const u8 {
@@ -244,11 +294,11 @@ fn fromSig(arena: Allocator, e: docs.Entry) Allocator.Error!Member {
         const eq = std.mem.indexOf(u8, rest, " = ");
         try params.append(arena, .{
             .name = part[0..colon],
-            .type = if (eq) |at| rest[0..at] else rest,
+            .type = try concrete(arena, if (eq) |at| rest[0..at] else rest),
             .default = if (eq) |at| rest[at + 3 ..] else null,
         });
     }
-    const ret = std.mem.trim(u8, e.sig[close + 1 ..], " ");
+    const ret = try concrete(arena, std.mem.trim(u8, e.sig[close + 1 ..], " "));
     return .{
         .name = e.name,
         .kind = .function,
@@ -257,6 +307,21 @@ fn fromSig(arena: Allocator, e: docs.Entry) Allocator.Error!Member {
         .doc = e.doc,
         .waits = std.mem.eql(u8, e.name, "wait"),
     };
+}
+
+/// A type as a built-in's docs write it, the parts its receiver decides -
+/// `T`, `K`, `V` - as `any`: `[T]` is `[any]`.
+fn concrete(arena: Allocator, written: []const u8) Allocator.Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < written.len) : (i += 1) {
+        const c = written[i];
+        const alone = (c == 'T' or c == 'K' or c == 'V') and
+            (i == 0 or !std.ascii.isAlphanumeric(written[i - 1])) and
+            (i + 1 == written.len or !std.ascii.isAlphanumeric(written[i + 1]));
+        if (alone) try out.appendSlice(arena, "any") else try out.append(arena, c);
+    }
+    return out.items;
 }
 
 /// What the file `path` declares: its functions, and its structs and enums
