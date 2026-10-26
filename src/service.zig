@@ -40,6 +40,10 @@ pub const catalog = catalog_mod.catalog;
 pub const CatalogMember = catalog_mod.Member;
 pub const CatalogType = catalog_mod.Type;
 pub const CatalogParam = catalog_mod.Param;
+pub const CatalogGlobal = catalog_mod.Global;
+pub const CatalogHook = catalog_mod.Hook;
+pub const CatalogModule = catalog_mod.Module;
+pub const CatalogAnnotation = catalog_mod.Annotation;
 
 pub const Error = error{ OutOfMemory, SetupFailed };
 
