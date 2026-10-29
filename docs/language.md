@@ -326,6 +326,21 @@ const lost = State.from_int(3);              // null: no member is 3
 A host's enums have them too: `Key.members()`, `event.key.name()`. A method
 an enum declares under one of these names is the one called.
 
+A name that is not written as a name - a digit, a keyword, words with a space
+between - is written as Zig writes it, between `@"` and `"`. A host's enum
+named by digits among its members, as a keyboard's keys are, is reached this
+way, and a script may name its own things so:
+
+```zig
+if (app.keyJustPressed(.@"1")) speed = 1.0;    // the key 1, not the number
+enum Key { @"0", @"1", a }
+struct Odd { var @"while": int = 3; }
+print(Odd{}.@"while", Key.@"1".name());        // 3 1
+```
+
+The quotes hold the name and nothing else: no escapes, one line, and never
+empty.
+
 ## Null and errors
 
 A `?T` is a `T` or null. The compiler will not let one be used as a `T`

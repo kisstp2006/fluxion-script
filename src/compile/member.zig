@@ -294,7 +294,7 @@ pub fn useHost(c: *Compiler, r: *Compiler.Recorder, span: diag.Span, ht: *const 
         .method => .method,
         .declared => |d| if (d.type == .signal) .signal else .field,
     };
-    const name = c.source[span.start..span.end];
+    const name = @import("../syntax/token.zig").nameOf(c.source[span.start..span.end]);
     try r.use(.{
         .span = span,
         .kind = kind,

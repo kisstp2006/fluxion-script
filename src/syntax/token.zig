@@ -215,6 +215,12 @@ pub const Token = struct {
     }
 };
 
+/// The name a name's text is: `1` for `@"1"`, the text itself otherwise.
+pub fn nameOf(raw: []const u8) []const u8 {
+    if (raw.len >= 3 and raw[0] == '@' and raw[1] == '"' and raw[raw.len - 1] == '"') return raw[2 .. raw.len - 1];
+    return raw;
+}
+
 pub const keywords = std.StaticStringMap(Kind).initComptime(.{
     .{ "and", .kw_and },
     .{ "await", .kw_await },

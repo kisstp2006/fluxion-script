@@ -64,6 +64,13 @@ pub fn tokenizeRange(gpa: Allocator, whole: []const u8, start_at: usize, end_at:
             '\'' => try char(&lx, start),
             '@' => {
                 lx.cursor.advance(1);
+                // `@"..."`: a name that is not written as one - `@"1"`,
+                // `@"while"` - as Zig writes it, a member of a host's enum
+                // named by a digit among them.
+                if (lx.cursor.peek() == '"') {
+                    try quotedName(&lx, start);
+                    continue;
+                }
                 if (lx.cursor.takeIdentifier() == null) {
                     _ = try (try lx.report(start, start + 1, "`@` must be followed by a name, as in `@export` or `@import`", .{})).text("expected a name after this", .{});
                     try lx.push(.invalid, start);
@@ -235,6 +242,39 @@ fn escape(lx: *Lexer) void {
     if (lx.cursor.peek()) |c| {
         if (c != '\n') lx.cursor.advance(1);
     }
+}
+
+/// `@"..."`, after its `@`: one name, its characters between the quotes,
+/// on one line and with no `\\` - what is not a name otherwise, a digit or a
+/// keyword, made one. `token.nameOf` takes the quotes off again.
+fn quotedName(lx: *Lexer, start: usize) Allocator.Error!void {
+    lx.cursor.advance(1);
+    while (lx.cursor.peek()) |c| {
+        switch (c) {
+            '"' => {
+                lx.cursor.advance(1);
+                if (lx.cursor.index - start == 3) {
+                    _ = try (try lx.report(start, lx.cursor.index, "`@\"\"` names nothing", .{})).help("write the name between the quotes, as in `@\"1\"`", .{});
+                    return lx.push(.invalid, start);
+                }
+                return lx.push(.identifier, start);
+            },
+            '\n', '\r' => break,
+            '\\' => {
+                _ = try (try lx.report(lx.cursor.index, lx.cursor.index + 1, "a quoted name has no escapes", .{})).help("write the characters themselves between the quotes", .{});
+                lx.cursor.advance(1);
+                while (lx.cursor.peek()) |rest| {
+                    if (rest == '"' or rest == '\n') break;
+                    lx.cursor.advance(1);
+                }
+                if (lx.cursor.peek() == '"') lx.cursor.advance(1);
+                return lx.push(.invalid, start);
+            },
+            else => lx.cursor.advance(1),
+        }
+    }
+    _ = try (try lx.report(start, lx.cursor.index, "a quoted name is not closed on its line", .{})).help("end it with `\"`", .{});
+    return lx.push(.invalid, start);
 }
 
 fn string(lx: *Lexer, start: usize) Allocator.Error!void {

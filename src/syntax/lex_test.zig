@@ -77,6 +77,27 @@ test "strings, f-strings, characters and builtins" {
     try testing.expectEqualStrings("@import", l.texts[4]);
 }
 
+test "a quoted name is one name, and what is wrong with one is said" {
+    var l = try lexAll(
+        \\.@"1" @"while" @"two words" @export
+    );
+    defer l.deinit();
+    try testing.expectEqualSlices(Kind, &.{ .dot, .identifier, .identifier, .identifier, .builtin, .eof }, l.kinds);
+    try testing.expectEqualStrings("@\"1\"", l.texts[1]);
+    try testing.expectEqualStrings("1", @import("token.zig").nameOf(l.texts[1]));
+    try testing.expectEqualStrings("while", @import("token.zig").nameOf(l.texts[2]));
+    try testing.expectEqualStrings("x", @import("token.zig").nameOf("x"));
+
+    var bad = try lexAll(
+        \\@"" @"a\b" @"open
+    );
+    defer bad.deinit();
+    try testing.expectEqualSlices(Kind, &.{ .invalid, .invalid, .invalid, .eof }, bad.kinds);
+    try testing.expectEqualStrings("`@\"\"` names nothing", bad.diags.items.items[0].message);
+    try testing.expectEqualStrings("a quoted name has no escapes", bad.diags.items.items[1].message);
+    try testing.expectEqualStrings("a quoted name is not closed on its line", bad.diags.items.items[2].message);
+}
+
 test "a line of a multiline string is one token without its line break" {
     var l = try lexAll("const s =\n    \\\\first\r\n    \\\\second\n;");
     defer l.deinit();

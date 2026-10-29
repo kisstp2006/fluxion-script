@@ -72,8 +72,10 @@ pub const Parser = struct {
         return p.peek() == kind;
     }
 
+    /// What a token says: a name's name - `@"1"` is `1` - or its text.
     pub fn textOf(p: *const Parser, t: Token) []const u8 {
-        return t.text(p.source);
+        const raw = t.text(p.source);
+        return if (t.kind == .identifier) token.nameOf(raw) else raw;
     }
 
     pub fn spanOf(t: Token) Span {
