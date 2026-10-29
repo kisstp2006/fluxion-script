@@ -23,6 +23,9 @@ const member = @import("member.zig");
 const call = @import("call.zig");
 const control = @import("control.zig");
 const body = @import("body.zig");
+const host = @import("host.zig");
+const bridge = @import("../reflect.zig");
+const reflect = @import("fluxion_reflect");
 
 pub const Operand = struct {
     reg: u8,
@@ -129,7 +132,7 @@ pub fn compile(f: *Func, e: *const ast.Expr, dst: ?u8, expected: Type) Error!Ope
         .self => return names.read(f, "self", e.span, dst),
         .list => |items| return list(f, items, dst, expected),
         .map => |entries| return mapLiteral(f, entries, dst, expected),
-        .struct_literal => |s| return structLiteral(f, s.type, s.fields, dst),
+        .struct_literal => |s| return structLiteral(f, s.type, s.fields, dst, expected),
         .unary, .binary => {
             if (@import("fold.zig").foldIn(f, e)) |lit| {
                 if (expected == .float and lit.type == .int) return constant(f, dst, .float(@floatFromInt(lit.value.asInt())), .float);
@@ -371,11 +374,21 @@ fn mapLiteral(f: *Func, entries: []const ast.MapEntry, dst: ?u8, expected: Type)
     return .{ .reg = out, .type = try c.pool.map(key, value), .temp = dst == null };
 }
 
-fn structLiteral(f: *Func, type_expr: *const ast.Expr, fields: []const ast.FieldInit, dst: ?u8) Error!Operand {
+/// `Player{ .hp = 5 }`, or `.{ .hp = 5 }` where a struct is wanted: of the
+/// one wanted then - a script's, or one of the host's plain structs.
+fn structLiteral(f: *Func, type_expr: ?*const ast.Expr, fields: []const ast.FieldInit, dst: ?u8, expected: Type) Error!Operand {
     const c = f.comp;
-    const t = try names.typeValue(f, type_expr);
+    const t = if (type_expr) |named| try names.typeValue(f, named) else c.pool.isOptional(expected) orelse expected;
+    if (type_expr == null) if (c.pool.hostOf(t)) |ht| return hostLiteral(f, ht, t, fields, dst);
     const s = c.pool.structOf(t) orelse {
-        if (t != .unknown) _ = try c.err(type_expr.span, "`{s}` is not a struct", .{c.typeName(t)});
+        if (type_expr) |named| {
+            if (t != .unknown) _ = try c.err(named.span, "`{s}` is not a struct", .{c.typeName(t)});
+        } else if (t == .unknown or t == .any) {
+            _ = try (try c.err(f.span, "which struct is `.{{ ... }}` of?", .{}))
+                .help("name it, as in `Player{{ .hp = 5 }}`, or give the variable a type", .{});
+        } else {
+            _ = try c.err(f.span, "a struct literal is not {s}, which is wanted here", .{c.typeName(t)});
+        }
         for (fields) |fi| _ = try compile(f, fi.value, null, .unknown);
         return .{ .reg = try target(f, dst), .type = .unknown, .temp = dst == null };
     };
@@ -411,4 +424,58 @@ fn structLiteral(f: *Func, type_expr: *const ast.Expr, fields: []const ast.Field
         f.release(mark);
     }
     return .{ .reg = out, .type = s.self_type, .temp = dst == null };
+}
+
+/// `.{ .root = branch }` where one of the host's structs is wanted: a new
+/// one the script owns, at its defaults, with each field given set as
+/// `value.root = branch` would set it. A field with no default has to be
+/// given; a struct the host maps to a value of its own - an entity, a
+/// texture - or one it keeps opaque is the host's to make.
+fn hostLiteral(f: *Func, ht: *const reflect.Type, t: Type, fields: []const ast.FieldInit, dst: ?u8) Error!Operand {
+    const c = f.comp;
+    const name = host.nameOf(ht);
+    if (ht.kind != .@"struct" or bridge.hostType(c.vm, ht) != null) {
+        _ = try c.err(f.span, "a `{s}` is the host's to make, not a script's", .{name});
+        for (fields) |fi| _ = try compile(f, fi.value, null, .unknown);
+        return .{ .reg = try target(f, dst), .type = .unknown, .temp = dst == null };
+    }
+    // As in Zig: what the struct declares no default for is given.
+    for (ht.fields()) |field| {
+        if (field.default != null or field.is_comptime) continue;
+        for (fields) |fi| {
+            if (field.name.eql(fi.name.text)) break;
+        } else _ = try c.err(f.span, "`{s}.{s}` has no default, and is not given", .{ name, field.name.slice() });
+    }
+    const out = try target(f, dst);
+    const mark = f.free;
+    try f.abx(.newhost, out, try f.constant(.hostType(ht)));
+    const rec = c.recording();
+    for (fields) |fi| {
+        if (rec) |r| if (r.isPlaceholder(fi.name.text)) {
+            r.members(t);
+            continue;
+        };
+        const field = ht.field(fi.name.text) orelse {
+            const h = try c.err(fi.name.span, "`{s}` has no field `{s}`", .{ name, fi.name.text });
+            var list_names: [64][]const u8 = undefined;
+            var n: usize = 0;
+            for (ht.fields()) |x| if (n < list_names.len) {
+                list_names[n] = x.name.slice();
+                n += 1;
+            };
+            if (access.nearest(fi.name.text, list_names[0..n])) |near| _ = try h.help("did you mean `{s}`?", .{near});
+            _ = try compile(f, fi.value, null, .unknown);
+            f.release(mark);
+            continue;
+        };
+        if (field.is_comptime) {
+            _ = try c.err(fi.name.span, "`{s}.{s}` is fixed, and cannot be set", .{ name, fi.name.text });
+            continue;
+        }
+        if (rec) |r| try member.useHost(c, r, fi.name.span, ht, .{ .field = .{ .field = field, .owner = ht } }, try host.memberType(c.vm, .{ .field = .{ .field = field, .owner = ht } }));
+        const v = try typed(f, fi.value, try host.takenType(c.vm, field.type), "the field");
+        try member.setProp(f, out, fi.name.text, v.reg);
+        f.release(mark);
+    }
+    return .{ .reg = out, .type = t, .temp = dst == null };
 }

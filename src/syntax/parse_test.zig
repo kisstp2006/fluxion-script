@@ -113,6 +113,8 @@ test "literals: lists, maps, strings, structs and lambdas" {
     try expectTree("x = f\"hp {self.hp:.1} of {max}!\";", "(= x (f \"hp \" {(. self hp):.1} \" of \" {max} \"!\"))");
     try expectTree("p = Player{ .hp = 5, .name = \"x\" };", "(= p (new Player (.hp 5) (.name \"x\")))");
     try expectTree("p = Player{};", "(= p (new Player))");
+    try expectTree("p = .{ .hp = 5 };", "(= p (new . (.hp 5)))");
+    try expectTree("save(.{});", "(call save (new .))");
     try expectTree("alive = enemies.filter(|e| e.health > 0);", "(= alive (call (. enemies filter) (lambda (e) (> (. e health) 0))))");
     try expectTree("f = fn (x: int) int { return x * 2; };", "(= f (lambda (x:int) int { (return (* x 2)) }))");
     try expectTree("s = xs[1..3] + xs[2..] + xs[..2];", "(= s (+ (+ ([..] xs 1 3) ([..] xs 2 _)) ([..] xs 0 2)))");

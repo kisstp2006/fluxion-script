@@ -158,7 +158,8 @@ pub fn shallowType(c: *Compiler, e: *const ast.Expr) Error!Type {
             break :blk .any;
         },
         .struct_literal => |s| blk: {
-            if (s.type.kind == .ident) if (c.global(s.type.kind.ident)) |g| if (c.pool.metaOf(g.type)) |t| break :blk t;
+            const named = s.type orelse break :blk .any;
+            if (named.kind == .ident) if (c.global(named.kind.ident)) |g| if (c.pool.metaOf(g.type)) |t| break :blk t;
             break :blk .any;
         },
         else => .any,

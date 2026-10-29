@@ -290,6 +290,20 @@ are shared, not copied: passing one to a function passes the same one.
 `@export` marks a field an editor or a host shows and saves; `///` above a
 field or a struct is its documentation, kept with the type.
 
+Where the struct is known from where the value goes - a typed variable, a
+parameter, a field - its name can be left out, as in Zig: `.{ .hp = 5 }`.
+That is also how a script makes one of the host's plain structs, which it
+has no name for, such as the options a call takes:
+
+```zig
+const boss: Enemy = .{ .name = "troll" };
+app.saveScene("user://garden.json", .{ .root = garden, .format = .cbor });
+```
+
+A host's struct starts at the defaults it declares, and a field it
+declares none for has to be given. A struct the host keeps as a thing of
+its own - an entity, a texture - is the host's to make.
+
 ## Enums
 
 ```zig

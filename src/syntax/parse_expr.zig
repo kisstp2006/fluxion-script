@@ -186,7 +186,7 @@ fn postfix(p: *Parser) Error!*Expr {
             },
             .l_brace => {
                 if (!isTypeName(e) or !structLiteralAhead(p)) return e;
-                e = try structLiteral(p, e);
+                e = try structLiteral(p, e, e.span.start);
             },
             else => return e,
         }
@@ -206,7 +206,9 @@ fn structLiteralAhead(p: *const Parser) bool {
     return p.peekAt(1) == .dot and p.peekAt(2) == .identifier and p.peekAt(3) == .equal;
 }
 
-fn structLiteral(p: *Parser, type_expr: *Expr) Error!*Expr {
+/// The fields of a struct literal from its `{`: of the type `type_expr`,
+/// or of none written - `.{ ... }` - starting at `start`.
+fn structLiteral(p: *Parser, type_expr: ?*Expr, start: u32) Error!*Expr {
     _ = try p.expect(.l_brace, "");
     var fields: std.ArrayList(ast.FieldInit) = .empty;
     while (!p.check(.r_brace)) {
@@ -223,7 +225,7 @@ fn structLiteral(p: *Parser, type_expr: *Expr) Error!*Expr {
         if (p.eat(.comma) == null) break;
     }
     _ = try p.expect(.r_brace, "to close the struct literal");
-    return p.new(Expr, .{ .span = p.spanFrom(type_expr.span.start), .kind = .{ .struct_literal = .{ .type = type_expr, .fields = fields.items } } });
+    return p.new(Expr, .{ .span = p.spanFrom(start), .kind = .{ .struct_literal = .{ .type = type_expr, .fields = fields.items } } });
 }
 
 /// After the `(`: the arguments and the `)`.
@@ -290,7 +292,7 @@ fn primary(p: *Parser) Error!*Expr {
         },
         .dot => {
             _ = p.advance();
-            if (p.check(.l_brace)) return p.fail(p.spanFrom(t.start), "a struct literal needs its type: write `Name{{ .field = value }}`", .{});
+            if (p.check(.l_brace)) return structLiteral(p, null, t.start);
             if (p.check(.int) or p.check(.float)) {
                 const digits = p.textOf(p.current());
                 _ = try (try p.diags.err(p.at(.{ .start = t.start, .end = p.current().end }), "a float starts with a digit", .{}))

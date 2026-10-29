@@ -254,6 +254,29 @@ fn copied(vm: *Vm, rv: reflect.Value) Error!Value {
     return v;
 }
 
+/// A new value of the host's struct `t` the script owns, for `.{ ... }`: at
+/// the type's default, or where it has none at each field's, the fields
+/// with none zero until the literal sets them.
+pub fn made(vm: *Vm, t: *const reflect.Type) Error!Value {
+    const memory = vm.gpa.rawAlloc(@max(t.size, 1), .fromByteUnits(t.alignment), @returnAddress()) orelse return error.OutOfMemory;
+    const bytes = memory[0..t.size];
+    if (t.default) |d| @memcpy(bytes, @as([*]const u8, @ptrCast(d))[0..t.size]) else {
+        @memset(bytes, 0);
+        for (t.fields()) |field| {
+            const d = field.default orelse continue;
+            if (field.is_comptime or field.is_bit_field) continue;
+            @memcpy(bytes[field.offset..][0..field.type.size], @as([*]const u8, @ptrCast(d))[0..field.type.size]);
+        }
+    }
+    const owned: reflect.Value = .init(t, @ptrCast(memory));
+    const v = handleOf(vm, owned, .null) catch |err| {
+        owned.destroy(vm.gpa);
+        return err;
+    };
+    v.as(object.Handle).owned = true;
+    return v;
+}
+
 /// A value of type `T` the script owns, starting at `T`'s default.
 pub fn create(vm: *Vm, comptime T: type) Error!Value {
     const rv = reflect.Value.create(vm.gpa, reflect.typeOf(T)) catch return error.OutOfMemory;

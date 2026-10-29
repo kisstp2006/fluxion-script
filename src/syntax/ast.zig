@@ -116,7 +116,9 @@ pub const Expr = struct {
         self,
         list: []const *Expr,
         map: []const MapEntry,
-        struct_literal: struct { type: *Expr, fields: []const FieldInit },
+        /// `Player{ .hp = 5 }`, or `.{ .hp = 5 }` with no type: the struct
+        /// is then the one it goes into, as an enum literal's enum is.
+        struct_literal: struct { type: ?*Expr, fields: []const FieldInit },
         unary: struct { op: UnaryOp, operand: *Expr },
         binary: struct { op: BinaryOp, lhs: *Expr, rhs: *Expr },
         is_type: struct { value: *Expr, type: *TypeExpr },

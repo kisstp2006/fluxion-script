@@ -888,3 +888,116 @@ test "the catalog lists the host's types and their members, the globals, the hoo
     try testing.expectEqual(service.CatalogMember.Kind.method, cloud.members[1].kind);
     try testing.expectEqualStrings("by", cloud.members[1].params[0].name);
 }
+
+/// How a dealer shuffles: a plain struct of the host's, which a script
+/// makes with `.{ ... }` where one is wanted - `times` has no default, so it
+/// is always given.
+const Shuffle = struct {
+    times: i32,
+    seed: u32 = 7,
+    mode: Mode = .stop,
+    split: Deck.Split = .{ .index = 3 },
+};
+
+const Dealer = struct {
+    last: Shuffle = .{ .times = 0 },
+
+    pub const reflect_methods = .{
+        .shuffle = .{reflect.attr.Params{ .names = &.{"how"} }},
+        .seat = .{reflect.attr.Params{ .names = &.{"seat"} }},
+    };
+
+    pub fn shuffle(self: *Dealer, how: Shuffle) i32 {
+        self.last = how;
+        return how.times;
+    }
+
+    pub fn seat(self: *Dealer, at: Seat) void {
+        _ = self;
+        _ = at;
+    }
+};
+
+fn declareDealer(vm: *Vm) !void {
+    inline for (.{ Dealer, Shuffle, Mode }) |T| try vm.declareType(reflect.typeOf(T));
+    vm.options.host_types = &.{seat_type};
+}
+
+fn dealerSetup(_: ?*anyopaque, vm: *Vm) anyerror!void {
+    try declareDealer(vm);
+    try vm.declareGlobal("dealer", reflect.typeOf(Dealer), "The dealer at the table.");
+}
+
+test "a host's plain struct is made with `.{ ... }` where one is wanted: its defaults kept, and the fields given checked and set" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const source =
+        \\fn ok() {
+        \\    dealer.shuffle(.{ .times = 3, .mode = .loop });
+        \\    const how: Shuffle = .{ .times = 1 };
+        \\    print(how.seed);
+        \\}
+        \\fn wrong() {
+        \\    dealer.shuffle(.{ .seed = 1 });
+        \\    dealer.shuffle(.{ .times = "x" });
+        \\    dealer.shuffle(.{ .times = 1, .seeds = 2 });
+        \\    const loose = .{ .times = 1 };
+        \\    const n: int = .{};
+        \\    print(loose, n);
+        \\}
+    ;
+    const analysis = try Analysis.init(testing.allocator, "dealer.flux", source, .{ .setup = .{ .run = dealerSetup } });
+    defer analysis.deinit();
+    const want = [_][]const u8{
+        "`Shuffle.times` has no default, and is not given",
+        "the field must be int, not string",
+        "`Shuffle` has no field `seeds`",
+        "which struct is `.{ ... }` of?",
+        "a struct literal is not int, which is wanted here",
+    };
+    var got: std.ArrayList([]const u8) = .empty;
+    for (analysis.diagnostics.items.items) |d| try got.append(a, try a.dupe(u8, d.message));
+    testing.expectEqual(want.len, got.items.len) catch |err| {
+        for (got.items) |m| std.debug.print("  {s}\n", .{m});
+        return err;
+    };
+    for (want, got.items) |w, g| try testing.expectEqualStrings(w, g);
+}
+
+test "and where it runs: a new one, at the defaults it has, with what is given set - saved compiled too" {
+    const source =
+        \\fn shuffled() int {
+        \\    return dealer.shuffle(.{ .times = 4, .mode = .play, .split = .{ .index = 9, .side = .bottom } });
+        \\}
+        \\fn kept() Shuffle {
+        \\    const how: Shuffle = .{ .times = 2 };
+        \\    how.seed += 1;
+        \\    return how;
+        \\}
+    ;
+    for ([_]bool{ false, true }) |saved| {
+        var dealer: Dealer = .{};
+        const vm = try Vm.create(testing.allocator, .{ .gc = .{ .stress = true, .verify = true } });
+        defer vm.destroy();
+        try declareDealer(vm);
+        try vm.defineGlobal("dealer", try vm.handle(&dealer), null);
+        const m = if (saved) blk: {
+            const first = try Vm.create(testing.allocator, .{});
+            defer first.destroy();
+            try declareDealer(first);
+            var first_dealer: Dealer = .{};
+            try first.defineGlobal("dealer", try first.handle(&first_dealer), null);
+            const image = try first.saveCompiled(try first.compile("dealer.flux", source), testing.allocator, .{});
+            defer testing.allocator.free(image);
+            break :blk try vm.load("dealer.flux", image);
+        } else try vm.load("dealer.flux", source);
+
+        try testing.expectEqual(@as(i64, 4), (try vm.callName(m, "shuffled", &.{})).asInt());
+        try testing.expectEqual(Shuffle{ .times = 4, .seed = 7, .mode = .play, .split = .{ .index = 9, .side = .bottom } }, dealer.last);
+
+        const how = try vm.callName(m, "kept", &.{});
+        const held = vm.reflectOf(how).?.get(Shuffle).?;
+        try testing.expectEqual(Shuffle{ .times = 2, .seed = 8 }, held);
+    }
+}

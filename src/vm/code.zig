@@ -180,6 +180,8 @@ pub const Op = enum(u8) {
     getmethod,
     /// R[A] = a new instance of the class K[Bx]
     newinstance,
+    /// R[A] = a new value of the host's struct K[Bx], at its defaults
+    newhost,
     /// R[A] = float(component C of the vector R[B])
     getcomp,
     /// component B of the vector R[A] = float(R[C])

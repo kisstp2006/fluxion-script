@@ -126,7 +126,7 @@ pub fn expr(w: *Writer, e: *const ast.Expr) Writer.Error!void {
         },
         .struct_literal => |s| {
             try w.writeAll("(new ");
-            try expr(w, s.type);
+            if (s.type) |t| try expr(w, t) else try w.writeByte('.');
             for (s.fields) |f| {
                 try w.print(" (.{s} ", .{f.name.text});
                 try expr(w, f.value);

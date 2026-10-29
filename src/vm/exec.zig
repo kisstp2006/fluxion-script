@@ -887,6 +887,13 @@ pub fn run(vm: *Vm, f: *Fiber) RunError!Value {
             ip += 1;
             continue :dispatch at(ip).op;
         },
+        .newhost => {
+            const i = at(ip);
+            frame.ip = ip;
+            base[i.a] = try @call(.never_inline, bridge.made, .{ vm, k[i.bx()].asHostType() });
+            ip += 1;
+            continue :dispatch at(ip).op;
+        },
 
         .format => {
             const i = at(ip);
