@@ -851,6 +851,13 @@ pub fn valueOf(vm: *Vm, v: @import("fluxion_reflect").Value) Vm.Error!Value {
     return @import("reflect.zig").valueOf(vm, v);
 }
 
+/// A script's value written into one of the host's, converted to its type as
+/// a field written through a handle is: what a member the host declares -
+/// `material.albedo_texture = picture` - writes where it keeps it.
+pub fn writeValue(vm: *Vm, into: @import("fluxion_reflect").Value, v: Value) Vm.Error!void {
+    return @import("reflect.zig").fromFlux(vm, into, v);
+}
+
 /// What a handle stands for now, for the host - the reverse of `valueOf`: a
 /// live handle looked up again, one reached through another through its
 /// owner. Null for a value that is not a handle, and for one whose value is

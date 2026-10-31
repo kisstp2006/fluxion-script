@@ -331,6 +331,7 @@ pub const newHandle = api.newHandle;
 pub const adoptHandle = api.adoptHandle;
 pub const valueOf = api.valueOf;
 pub const reflectOf = api.reflectOf;
+pub const writeValue = api.writeValue;
 pub const HostMember = struct { name: []u8, doc: ?[]u8, type: ?*const reflect.Type = null };
 pub const Reload = api.Reload;
 pub const ReloadError = api.ReloadError;
