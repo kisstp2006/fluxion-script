@@ -710,6 +710,33 @@ const Clock = struct {
     }
 };
 
+test "a host is told what a list holds however deep it goes, and which struct an item is" {
+    const vm = try Vm.create(testing.allocator, .{ .gc = .{ .stress = true, .verify = true } });
+    defer vm.destroy();
+    const m = try vm.load("deep.flux",
+        \\struct Item { @export var hp: int = 3; }
+        \\struct Bag {
+        \\    @export var rows: [[int]];
+        \\    @export var items: [Item];
+        \\    @export var maybe: ?[?Item];
+        \\    @export var named: [string: [Item]];
+        \\}
+    );
+    const class = vm.get(m, "Bag").?;
+    var buffer: [8]api.FieldInfo = undefined;
+    const fields = api.fieldsOf(vm, class, &buffer);
+    try testing.expectEqual(api.FieldKind.list, fields[0].element.kind);
+    try testing.expectEqual(api.FieldKind.int, api.within(vm, fields[0].element).element.kind);
+    try testing.expectEqual(api.FieldKind.instance, fields[1].element.kind);
+    try testing.expectEqualStrings("Item", fields[1].element.class.?.name.bytes());
+    try testing.expect(fields[2].element.nullable);
+    try testing.expectEqualStrings("Item", fields[2].element.class.?.name.bytes());
+    try testing.expectEqual(api.FieldKind.list, fields[3].element.kind);
+    try testing.expectEqual(api.FieldKind.string, fields[3].key.kind);
+    try testing.expectEqualStrings("Item", api.within(vm, fields[3].element).element.class.?.name.bytes());
+    try testing.expectEqual(api.FieldKind.any, api.within(vm, fields[1].element).element.kind);
+}
+
 test "a member the host keeps besides a handle's fields is written through the host" {
     const vm = try Vm.create(testing.allocator, .{ .host_member = Clock.member, .host_set_member = Clock.setMember });
     defer vm.destroy();

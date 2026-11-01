@@ -454,7 +454,29 @@ pub const Shape = struct {
     /// The host's type, for `kind == .host`: what the host's `to_script`
     /// makes, as `Vm.HostType.script` names it.
     host: ?*const reflect.Type = null,
+    /// The struct, for `kind == .instance`: `fieldsOf` says what it holds,
+    /// and `.fromObj(.class, &class.obj)` is what `instantiate` makes one of.
+    class: ?*object.Class = null,
 };
+
+/// What a list or a map holds, however deep it is: `within` of a shape.
+pub const Within = struct {
+    /// For a list, what its items are; for a map, what its values are.
+    /// `any` for anything, and for what is neither.
+    element: Shape = .{},
+    /// For a map, what its keys are.
+    key: Shape = .{},
+};
+
+/// What the list or the map `shape` says it holds: a list of lists is one
+/// more call for each list down. Nothing for a shape that is neither.
+pub fn within(vm: *const Vm, shape: Shape) Within {
+    return switch (vm.checks.get(unwrapped(vm, shape.check)) orelse return .{}) {
+        .list_of => |item| .{ .element = shapeOf(vm, item) },
+        .map_of => |kv| .{ .element = shapeOf(vm, kv.value), .key = shapeOf(vm, kv.key) },
+        else => .{},
+    };
+}
 
 /// The fields a struct's instances have, inherited ones first, as written:
 /// neither its signals nor the host's members. As many as fit in `into`.
@@ -464,20 +486,14 @@ pub fn fieldsOf(vm: *const Vm, class: Value, into: []FieldInfo) []FieldInfo {
     for (class.as(object.Class).fields) |f| {
         if (f.is_signal or f.host) continue;
         if (n == into.len) break;
-        const plain = unwrapped(vm, f.check);
+        const shape = shapeOf(vm, f.check);
+        const inside = within(vm, shape);
         into[n] = .{
             .name = f.name.bytes(),
             .exported = f.exported,
-            .shape = shapeOf(vm, f.check),
-            .element = switch (vm.checks.get(plain) orelse .function) {
-                .list_of => |item| shapeOf(vm, item),
-                .map_of => |kv| shapeOf(vm, kv.value),
-                else => .{},
-            },
-            .key = switch (vm.checks.get(plain) orelse .function) {
-                .map_of => |kv| shapeOf(vm, kv.key),
-                else => .{},
-            },
+            .shape = shape,
+            .element = inside.element,
+            .key = inside.key,
             .default = f.default,
             .doc = f.doc,
             .annotations = f.annotations,
@@ -519,7 +535,7 @@ fn shapeOf(vm: *const Vm, check: types_mod.Check) Shape {
             },
             .list_of => .{ .kind = .list, .check = check },
             .map_of => .{ .kind = .map, .check = check },
-            .class => .{ .kind = .instance, .check = check },
+            .class => |class| .{ .kind = .instance, .check = check, .class = class },
             .enum_type => |e| .{ .kind = .enum_member, .check = check, .enum_type = e },
             .function => .{ .kind = .function, .check = check },
             .host => |t| .{ .kind = .host, .check = check, .host = t },
