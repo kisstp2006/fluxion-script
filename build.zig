@@ -79,6 +79,27 @@ pub fn build(b: *std.Build) void {
     run_fuzz.addPassthruArgs();
     b.step("fuzz", "Compile and run broken sources until something crashes").dependOn(&run_fuzz.step);
 
+    // zig build bench [-- --out script.json]: the programs in `bench`,
+    // compiled and run in-process and timed apart. Always optimised, the
+    // library too: a debug build's timings say nothing.
+    {
+        const bench_optimize: std.lang.Optimize = if (optimize == .debug) .fast else optimize;
+        const bench = b.addExecutable(.{
+            .name = "fluxion-script-bench",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("bench/bench.zig"),
+                .target = target,
+                .optimize = bench_optimize,
+                .imports = &.{.{ .name = "fluxion_script", .module = scriptModule(b, target, bench_optimize) }},
+            }),
+        });
+        const run_bench = b.addRunArtifact(bench);
+        run_bench.addArg("--dir");
+        run_bench.addDirectoryArg(b.path("bench"));
+        run_bench.addPassthruArgs();
+        b.step("bench", "Compile and run the programs in bench/, timed apart").dependOn(&run_bench.step);
+    }
+
     const test_step = b.step("test", "Run the test suite");
     // The examples compile with the tests, so they cannot fall behind.
     test_step.dependOn(&embed.step);
