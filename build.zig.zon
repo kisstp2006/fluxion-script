@@ -9,20 +9,20 @@
     // copy of each.
     .dependencies = .{
         .fluxion_text = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-text#0f355fa266d1527943169a9e86b4cae10e77462a",
-            .hash = "fluxion_text-0.2.1-cIhfijcsBQDIpVC8O2Q5qk2CUHSAhp2ZBttqbxh8RcfM",
+            .url = "git+https://github.com/kisstp2006/fluxion-text#d837b966dee4f3f7b5a31fb647de634e3b3952ab",
+            .hash = "fluxion_text-0.2.1-cIhfitKbBQAdrhS0sjKXWMmeZbQOdZvRsMJ4EZ0i956C",
         },
         .fluxion_hash = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-hash#544cad036e6a09b2cd6c5e0623b286c728cdf065",
-            .hash = "fluxion_hash-0.2.2-Zu52045eCQDRUCs1qHCXQMdkgM8yHqqBJgLCp5gEOjny",
+            .url = "git+https://github.com/kisstp2006/fluxion-hash#b809ff5dbf2781f6c1efa37b2eb94f78136bb651",
+            .hash = "fluxion_hash-0.2.2-Zu5201GiCQDL_GnbpExZzt0AE_P980LnPnS-5W52L78I",
         },
         .fluxion_json = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-json#677cbb98442a38e0f7d213c6650afffd515558cf",
-            .hash = "fluxion_json-0.3.0-sFlLPZLmCABGVO9fqfc0J5jE5kySAeGKIb1F7r2elwYc",
+            .url = "git+https://github.com/kisstp2006/fluxion-json#7ea7e3c200cb47f76c3056e995f268ed4da40d77",
+            .hash = "fluxion_json-0.3.0-sFlLPTPzCAAdlyo9fJbMDSN7IZGgAhHo_F6PeQJ15w4P",
         },
         .fluxion_reflect = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-reflect#75a0cd4ba062173962c3fc4eeac8b6b8a3f95b1f",
-            .hash = "fluxion_reflect-0.2.2-Aw2l_8EjBgCrqAPm_Dsy0k93PIb6R-k29ZzRSLU108XN",
+            .url = "git+https://github.com/kisstp2006/fluxion-reflect#fe1e60f542f868c08fa0fd75ba8640fb61c82907",
+            .hash = "fluxion_reflect-0.2.2-Aw2l_8EjBgARPJfW4y9wlKV54GdgY7rspCkMzfmrP3aD",
         },
     },
     .paths = .{
